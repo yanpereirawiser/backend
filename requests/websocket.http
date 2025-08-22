@@ -1,0 +1,24 @@
+GET http://localhost:9100/t HTTP/1.1
+content-type: application/json
+
+# {
+#     "update_id":646911460,
+#     "message":{
+#         "message_id":93,
+#         "from":{
+#             "id":"357060123",
+#             "is_bot":false,
+#             "first_name":"Amarildo",
+#             "username":"Pena",
+#             "language_code":"pt-BR"
+#         },
+#         "chat":{
+#             "id":"357060123",
+#             "first_name":"Amarildo",
+#             "username":"Pena",
+#             "type":"private"
+#         },
+#         "date":1509641174,
+#         "text":"2"
+#     }
+# }

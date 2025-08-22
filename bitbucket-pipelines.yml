@@ -1,0 +1,11 @@
+image: atlassian/default-image:3
+
+pipelines:
+  branches:
+    develop:
+      - step:
+          name: Deploy to Production Server
+          script:
+            - apt-get update 
+            - rsync -avz --delete ./ wiser@194.163.175.62:/var/www/ngas_dev/
+            - ssh wiser@194.163.175.62 'cd /var/www/ngas_dev && composer install --no-dev'
