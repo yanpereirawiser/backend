@@ -702,7 +702,7 @@ public function visaoReciboFuncionario(Request $request)
     $lotesSociais = NGasLotes::where('id_tipo_vale', 2)->where('vencimento_validacao_revenda', '>=', Carbon::now())->select('id')->get();
     // dd(Carbon::now(),$vales,$lotesSociais);
     foreach ($vales as $vale) {
-      $vl = NGasValeGasFase2::where('senha_aleatoria', $vale)->whereIn('id_lote', $lotesSociais)->get();
+      $vl = NGasValeGasFase2::where('senha_aleatoria', $vale)->whereIn('id_lote', $lotesSociais)->where('id_fornecedor_recibo', null)->get();
       if ($vl->count() == 0) {
         $vales_retorno[$vale] = [0, "vale não encontrado em lotes sociais ativos"];
         $invalidos[] = $vale;
