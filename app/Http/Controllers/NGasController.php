@@ -364,7 +364,7 @@ public function visaoReciboFuncionario(Request $request)
               $ar = [
                 'recibo' => $recibo->id,
                 'lote' => $l->id,
-                'nota_debito' => $l->notaSocial->id,
+                'nota_debito' => $l->notaSocial->id ?? null,
                 'fornecedor' => $recibo->fornecedor->nome,
                 'recibo_nf' => $recibo->nf,
                 'fornecedorCnpj' => $recibo->fornecedor->cpf_cnpj,
