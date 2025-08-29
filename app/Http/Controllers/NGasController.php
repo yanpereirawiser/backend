@@ -357,6 +357,9 @@ public function visaoReciboFuncionario(Request $request)
     try{
       foreach ($notas as $recibo) {
         $lotes = $recibo->lotes();
+        if($lotes==null){
+         continue;
+        }
         if (sizeOf($lotes) > 0) {
           foreach ($lotes as $lt) {
             $l = NGasLotes::find($lt->id_lote);
@@ -364,15 +367,15 @@ public function visaoReciboFuncionario(Request $request)
               $ar = [
                 'recibo' => $recibo->id,
                 'lote' => $l->id,
-                'nota_debito' => $l->notaSocial->id ?? null,
-                'fornecedor' => $recibo->fornecedor->nome,
+                'nota_debito' => $l->notaSocial->id ?? '',
+                'fornecedor' => $recibo->fornecedor->nome ?? '',
                 'recibo_nf' => $recibo->nf,
-                'fornecedorCnpj' => $recibo->fornecedor->cpf_cnpj,
+                'fornecedorCnpj' => $recibo->fornecedor->cpf_cnpj ?? '',
                 'filial' => $recibo->filial->cidade,
                 'valor_recibo' => ((float)$l->valor_un * (float)$lt->qtdVales),
                 'lancado_ebs' => $recibo->ebs_valido,
                 'qtd_validados' => $recibo->qtd_validados,
-                'baixado' => $recibo->is_pago
+                'baixado' => $recibo->is_pago ?? ''
               ];
               $arr_saida[] = $ar;
             }
@@ -383,6 +386,7 @@ public function visaoReciboFuncionario(Request $request)
       }
       return response()->json($arr_saida);
     }catch(\Exception $e){
+      Log::error($e->getMessage());
       return response()->json('Erro ao obter valores, Lotes sem notas sociais',500);
     }
 

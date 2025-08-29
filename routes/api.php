@@ -88,6 +88,7 @@ Route::middleware(['auth:api', 'cors'])->prefix('v1')->group(function () {
   Route::resource('/notasSociais', 'NotasSociaisController');
   Route::resource('/notasFiscaisGoverno', 'NotasFiscaisGovernoController');
   Route::resource('/recibosFornecedorSocial', 'RecibosFornecedorSocialController');
+  Route::resource('/recibosFornecedorFuncionarios', 'RecibosFornecedorFuncionariosController');
   Route::post('/csvLote', 'NGasController@csvLote');
   Route::post('/emitirNotaDebitoFuncionarios','NGasController@emitirNotaDebitoFuncionarios');
 
