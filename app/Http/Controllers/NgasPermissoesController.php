@@ -6,7 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\PerfilModuloPermissao as Mod;
 
-class NgasPermissoesController extends Controller
+class NGasPermissoesController extends Controller
 {
     use TraitController;
 
