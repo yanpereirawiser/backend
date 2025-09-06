@@ -32,6 +32,7 @@ use App\ReciboFornecedorSocial;
 use App\TituloDeCredito;
 use App\TituloFuncionario;
 use App\Jobs\CargaImportacaoJob;
+use App\LogsRecibo;
 use App\TituloSocial;
 use App\User;
 use Exception;
@@ -1494,5 +1495,73 @@ public function visaoReciboFuncionario(Request $request)
     $msgCtr = new MsgController;
     $ret_fim = $msgCtr->rcivMsg($int_req);
     return response()->json($ret_fim);
+  }
+  public function atualizarNotaFiscal($id, Request $request)
+  {
+      $request->validate([
+          'nf' => 'required|string|max:255',
+          'tipo' => 'required|string|in:funcionario,social,coligado',
+      ], [
+        'nf.required' => 'O campo NF é obrigatório.',
+        'nf.string' => 'O campo NF deve ser uma string.',
+        'nf.max' => 'O campo NF deve ter no máximo 255 caracteres.',
+        'tipo.required' => 'O campo tipo é obrigatório.',
+        'tipo.string' => 'O campo tipo deve ser uma string.',
+        'tipo.in' => 'O campo tipo deve ser um dos seguintes valores: funcionario, social, coligado.',
+      ]);
+
+      $tipo = $request->tipo;
+
+      $log = new LogsRecibo();
+
+      switch ($tipo) {
+        case 'funcionario':
+          $notaFiscal = ReciboFornecedorFuncionario::whereId($id)->first();
+          $log->recibo_fornecedor_funcionarios_id = $notaFiscal->id;
+          break;
+        case 'social':
+          $notaFiscal = ReciboFornecedorSocial::whereId($id)->first();
+          $log->recibo_fornecedor_social_id = $notaFiscal->id;
+          break;
+        case 'coligado':
+          $notaFiscal = ReciboFornecedor::whereId($id)->first();
+          $log->recibo_fornecedor_valegas_id = $notaFiscal->id;
+          break;
+      }
+
+      if (!$notaFiscal)
+        return response()->json(['error' => 'Nota Fiscal não encontrada'], 404);
+
+      $log->coluna = 'nf';
+      $log->antigo = $notaFiscal->nf;
+      $log->novo = $request->nf;
+      $log->ip = request()->ip();
+      $log->user_id = auth()->id();
+
+      $notaFiscal->update($request->all());
+
+      $log->save();
+
+      return response()->json($notaFiscal);
+
+  }
+
+
+  public function getNfById($id, Request $request)
+  {
+    $tipo = $request->tipo;
+    switch ($tipo) {
+      case 'funcionario':
+        $notaFiscal = ReciboFornecedorFuncionario::whereId($id)->first();
+        break;
+      case 'social':
+        $notaFiscal = ReciboFornecedorSocial::whereId($id)->first();
+        break;
+      case 'coligado':
+        $notaFiscal = ReciboFornecedor::whereId($id)->first();
+        break;
+    }
+
+    return response()->json($notaFiscal->nf);
   }
 }

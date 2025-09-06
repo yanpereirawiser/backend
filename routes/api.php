@@ -91,6 +91,9 @@ Route::middleware(['auth:api', 'cors'])->prefix('v1')->group(function () {
   Route::resource('/recibosFornecedorFuncionarios', 'RecibosFornecedorFuncionariosController');
   Route::post('/csvLote', 'NGasController@csvLote');
   Route::post('/emitirNotaDebitoFuncionarios','NGasController@emitirNotaDebitoFuncionarios');
+  Route::post('/atualizarNotaFiscal/{id}','NGasController@atualizarNotaFiscal');
+
+  Route::get('/getNfById/{id}', 'NGasController@getNfById');
 
 
   Route::post('/novaCarga','NGasController@novaCarga');
