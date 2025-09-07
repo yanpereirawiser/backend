@@ -9,6 +9,7 @@ set_time_limit(0);
 ini_set('memory_limit', '2048M');
 
 use App\Extenso;
+use App\Http\Services\IntegracoesSapService;
 use App\ImportacaoValores;
 use App\Imports\CargaImport;
 use App\NGas\NGasFiliais;
@@ -43,6 +44,13 @@ use Maatwebsite\Excel\Facades\Excel as FacadesExcel;
 
 class NGasController extends Controller
 {
+ /** @var IntegracoesSapService */
+  protected $sapService;
+
+  public function __construct(IntegracoesSapService $sapService)
+  {
+      $this->sapService = $sapService;
+  }
 
 public function visaoReciboFuncionario(Request $request)
 {
@@ -751,7 +759,17 @@ public function visaoReciboFuncionario(Request $request)
       $cnpj_filial = $recibo->filial->cnpj;
     }
 
+
+    //Chamar API do SAP
+    $retorno = $this->criarOrdemRemessaEntregaFutura($recibo->id);
+    Log::info("Retorno SAP Ordem Venda Social: ".json_encode($retorno));
+
+
     return response()->json(['vales' => $vales_retorno, 'recibo' => $recibo, 'cnpj' => $forn->cpf_cnpj, 'cnpj_filial' => $cnpj_filial]);
+  }
+
+  private function criarOrdemRemessaEntregaFutura($idRecibo){
+    return $this->sapService->criarOrdemVendaSocial(["id_recibo" => $idRecibo,"ordem_venda_cancelar"=>"","doc_referencia_futura"=>""]);
   }
   public function validaValeColigada(Request $request)
   {
