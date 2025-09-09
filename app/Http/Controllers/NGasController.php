@@ -294,7 +294,8 @@ public function visaoReciboFuncionario(Request $request)
               'nota_debito' => $l->notaDebito->id ?? 'n/a',
               'valor_recibo' => $recibo->valor_gerado,
               'lancado_ebs' => $recibo->ebs_valido,
-              'baixado' => $recibo->is_pago
+              'baixado' => $recibo->is_pago,
+              'nf' => $recibo->nf
             ];
             $arr_saida[] = $ar;
           }
