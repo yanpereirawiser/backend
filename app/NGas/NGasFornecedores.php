@@ -18,10 +18,11 @@ class NGasFornecedores extends Model
         'endereco',
         'id_filial',
         'id_ebs',
+        'cidade'
     ];
     public function filial(){
         return $this->hasOne('App\NGas\NGasFiliais','id','id_filial');
-      }    
+      }
     /**
      * The table associated with the model.
      *
