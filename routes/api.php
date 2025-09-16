@@ -81,6 +81,7 @@ Route::middleware(['auth:api', 'cors'])->prefix('v1')->group(function () {
   Route::resource('/notaCredito', 'NotaDeCreditoController');
   Route::resource('/recibo', 'ReciboController');
   Route::resource('/filiais', 'FiliaisController');
+  Route::get('/get-filiais', 'FiliaisController@getFiliais');
   Route::resource('/tiposVale', 'TiposValeController');
   Route::resource('/statusLote', 'StatusLoteController');
   Route::resource('/notasDebitoFuncionario', 'NotaDebitoFuncionariosController');
