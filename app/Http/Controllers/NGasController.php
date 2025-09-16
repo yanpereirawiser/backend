@@ -761,17 +761,24 @@ public function visaoReciboFuncionario(Request $request)
       $cnpj_filial = $recibo->filial->cnpj;
     }
 
+    $docFaturamento = "";
+    if($vl->lote->notaSocial == null){
+      Log::error("Lote sem nota social: ".$vl->lote->id);
+      $docFaturamento = "";
+    }else{
+      $docFaturamento = $vl->lote->notaSocial->documento_faturamento;
+    }
 
     //Chamar API do SAP
-    $retorno = $this->criarOrdemRemessaEntregaFutura($recibo->id);
+    $retorno = $this->criarOrdemRemessaEntregaFutura($recibo->id,$vl->lote->notaSocial->documento_faturamento,"0123456");
     Log::info("Retorno SAP Ordem Venda Social: ".json_encode($retorno));
 
 
     return response()->json(['vales' => $vales_retorno, 'recibo' => $recibo, 'cnpj' => $forn->cpf_cnpj, 'cnpj_filial' => $cnpj_filial]);
   }
 
-  private function criarOrdemRemessaEntregaFutura($idRecibo){
-    return $this->sapService->criarOrdemVendaSocial(["id_recibo" => $idRecibo,"ordem_venda_cancelar"=>"","doc_referencia_futura"=>""]);
+  private function criarOrdemRemessaEntregaFutura($idRecibo,$ordem_venda_cancelar="",$doc_referencia_futura=""){
+    return $this->sapService->criarOrdemVendaSocial(["id_recibo" => $idRecibo,"ordem_venda_cancelar"=>$ordem_venda_cancelar,"doc_referencia_futura"=>$doc_referencia_futura]);
   }
   public function validaValeColigada(Request $request)
   {

@@ -19,7 +19,8 @@ class NGasNotasSociais extends Model
       'valor_unitario',
       'valor_total',
       'valor_extenso',
-      'justificativa'
+      'justificativa',
+      'documento_faturamento'
     ];
 
     public function lote(){
