@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\AcompanhamentoImportacao;
 use App\ImportacaoCarga;
+use App\NGas\NgasLogsReciboFuncionarios;
 
 set_time_limit(0);
 ini_set('memory_limit', '2048M');
@@ -36,6 +37,7 @@ use App\LogsRecibo;
 use App\TituloSocial;
 use App\User;
 use Exception;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -98,7 +100,7 @@ public function visaoReciboFuncionario(Request $request)
     }
 
     $limit = intval($request->get('limit', 10));
-    $paginado = $notasQuery->with(['fornecedor.filial', 'coligada'])->paginate($limit);
+    $paginado = $notasQuery->with(['fornecedor.filial', 'coligada'])->orderBy('id','desc')->paginate($limit);
 
     $paginado->getCollection()->transform(function ($recibo) {
         $lotes = $recibo->lotes();
@@ -117,6 +119,7 @@ public function visaoReciboFuncionario(Request $request)
             'valor_recibo' => $recibo->valor_gerado,
             'lancado_ebs' => $recibo->ebs_valido,
             'qtd_validados' => $recibo->qtd_validados,
+            'data_recibo' => Carbon::parse($recibo->created_at)->format('d/m/Y H:i'),
             'nf' => $recibo->nf,
             'baixado' => $recibo->is_pago
         ];
@@ -377,7 +380,10 @@ public function visaoReciboFuncionario(Request $request)
                 'valor_recibo' => ((float)$l->valor_un * (float)$lt->qtdVales),
                 'lancado_ebs' => $recibo->ebs_valido,
                 'qtd_validados' => $recibo->qtd_validados,
-                'baixado' => $recibo->is_pago ?? ''
+                'baixado' => $recibo->is_pago ?? '',
+                'data_recibo' => $recibo->created_at
+                    ? $recibo->created_at->format('Y-m-d H:i:s')
+                    : null
               ];
               $arr_saida[] = $ar;
             }
@@ -1565,4 +1571,93 @@ public function visaoReciboFuncionario(Request $request)
 
     return response()->json($notaFiscal->nf);
   }
+
+
+  public function excluirReciboFuncionario(Request $request)
+  {
+      $request->validate([
+          'id' => 'required|integer|exists:recibo_fornecedor_funcionarios,id',
+      ]);
+      $recibo = ReciboFornecedorFuncionario::find($request->id);
+      if (!empty($recibo->id_nota_debito_funcionario)) {
+          return response()->json([
+              'error' => 'Recibo vinculado a nota de débito, não pode ser excluído. Entre em contato com o suporte.'
+          ], 400);
+      }
+      DB::beginTransaction();
+      try {
+          LogsRecibo::create([
+              'recibo_fornecedor_funcionarios_id'        => $recibo->id,
+              'antigo' => $recibo->toJson(),
+              'coluna'           => 'obj',
+              'user_id'          => Auth::id() ?? 0,
+              'ip_address'       => $request->ip(),
+          ]);
+          $titulos = TituloFuncionario::where('id_recibo_fornecedor', $recibo->id)->get();
+          if ($titulos->count() > 0) {
+              $valesIds = $titulos->pluck('id_valegas')->toArray();
+
+              NGasValeGasFase2::whereIn('id', $valesIds)->update([
+                  'id_recibo_credito_pagamento' => null,
+                  'data_fornecedor_recibo' => null,
+                  'id_fornecedor_recibo' => null,
+              ]);
+
+              TituloFuncionario::where('id_recibo_fornecedor', $recibo->id)->delete();
+          }
+          $recibo->delete();
+          DB::commit();
+          return response()->json([
+              'success' => true,
+              'message' => 'Recibo excluído com sucesso.'
+          ]);
+      } catch (\Exception $e) {
+          DB::rollBack();
+          return response()->json([
+              'error' => 'Erro ao excluir recibo: ' . $e->getMessage()
+          ], 500);
+      }
+  }
+  public function excluirReciboSocial(Request $request)
+  {
+      $request->validate([
+          'id' => 'required|integer|exists:recibo_fornecedor_social,id',
+      ]);
+
+      DB::beginTransaction();
+      try {
+        $recibo = ReciboFornecedorSocial::find($request->id);
+          LogsRecibo::create([
+              'recibo_fornecedor_social_id'        => $recibo->id,
+              'antigo' => $recibo->toJson(),
+              'coluna'           => 'obj',
+              'user_id'          => Auth::id() ?? 0,
+              'ip_address'       => $request->ip(),
+          ]);
+          $titulos = TituloSocial::where('id_recibo_fornecedor', $recibo->id)->get();
+          if ($titulos->count() > 0) {
+              $valesIds = $titulos->pluck('id_valegas')->toArray();
+
+              NGasValeGasFase2::whereIn('id', $valesIds)->update([
+                  'id_recibo_credito_pagamento' => null,
+                  'data_fornecedor_recibo' => null,
+                  'id_fornecedor_recibo' => null,
+              ]);
+
+              TituloSocial::where('id_recibo_fornecedor', $recibo->id)->delete();
+          }
+          $recibo->delete();
+          DB::commit();
+          return response()->json([
+              'success' => true,
+              'message' => 'Recibo excluído com sucesso.'
+          ]);
+      } catch (\Exception $e) {
+          DB::rollBack();
+          return response()->json([
+              'error' => 'Erro ao excluir recibo: ' . $e->getMessage()
+          ], 500);
+      }
+  }
+
 }

@@ -111,6 +111,8 @@ Route::middleware(['auth:api', 'cors'])->prefix('v1')->group(function () {
   Route::post('/novoReciboSocial', 'NGasController@novoReciboSocial');
   Route::get('/getDadosReciboColigada', 'NGasController@getDadosReciboColigada');
   Route::get('/getDadosReciboFuncionario', 'NGasController@getDadosReciboFuncionario');
+  Route::post('/excluirReciboFuncionario', 'NGasController@excluirReciboFuncionario');
+  Route::post('/excluirReciboSocial', 'NGasController@excluirReciboSocial');
 });
 
 Route::post('/novaCarga','NGasController@novaCarga');
