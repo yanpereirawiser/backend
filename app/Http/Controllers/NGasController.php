@@ -382,7 +382,7 @@ public function visaoReciboFuncionario(Request $request)
                 'qtd_validados' => $recibo->qtd_validados,
                 'baixado' => $recibo->is_pago ?? '',
                 'data_recibo' => $recibo->created_at
-                    ? $recibo->created_at->format('Y-m-d H:i:s')
+                    ? Carbon::parse($recibo->created_at)->format('d/m/Y H:i')
                     : null
               ];
               $arr_saida[] = $ar;
