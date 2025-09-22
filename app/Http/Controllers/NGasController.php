@@ -713,7 +713,7 @@ public function visaoReciboFuncionario(Request $request)
         $vales_retorno[$vale] = [0, "vale não encontrado em lotes sociais ativos"];
         $invalidos[] = $vale;
       } else {
-        $vl = $vl->last();
+        $vl = $vl->first();
         if (empty($vl->id_fornecedor_recibo)) {
           $vl->id_fornecedor_recibo = $id_fornecedor;
           $vl->data_fornecedor_recibo = $now;
