@@ -1585,7 +1585,12 @@ public function visaoReciboFuncionario(Request $request)
           ], 400);
       }
       DB::beginTransaction();
-      try {
+      try
+        {
+          $idPerfil = Auth::user()->id_perfil;
+          if($idPerfil == null ||$idPerfil != 1)
+            throw new \Exception("Usuário sem permissão para esta ação");
+
           LogsRecibo::create([
               'recibo_fornecedor_funcionarios_id'        => $recibo->id,
               'antigo' => $recibo->toJson(),
@@ -1625,39 +1630,43 @@ public function visaoReciboFuncionario(Request $request)
       ]);
 
       DB::beginTransaction();
-      try {
-        $recibo = ReciboFornecedorSocial::find($request->id);
-          LogsRecibo::create([
-              'recibo_fornecedor_social_id'        => $recibo->id,
-              'antigo' => $recibo->toJson(),
-              'coluna'           => 'obj',
-              'user_id'          => Auth::id() ?? 0,
-              'ip_address'       => $request->ip(),
-          ]);
-          $titulos = TituloSocial::where('id_recibo_fornecedor', $recibo->id)->get();
-          if ($titulos->count() > 0) {
-              $valesIds = $titulos->pluck('id_valegas')->toArray();
+      try
+        {
+          $idPerfil = Auth::user()->id_perfil;
+          if($idPerfil == null ||$idPerfil != 1)
+            throw new \Exception("Usuário sem permissão para esta ação");
+          $recibo = ReciboFornecedorSocial::find($request->id);
+            LogsRecibo::create([
+                'recibo_fornecedor_social_id'        => $recibo->id,
+                'antigo' => $recibo->toJson(),
+                'coluna'           => 'obj',
+                'user_id'          => Auth::id() ?? 0,
+                'ip_address'       => $request->ip(),
+            ]);
+            $titulos = TituloSocial::where('id_recibo_fornecedor', $recibo->id)->get();
+            if ($titulos->count() > 0) {
+                $valesIds = $titulos->pluck('id_valegas')->toArray();
 
-              NGasValeGasFase2::whereIn('id', $valesIds)->update([
-                  'id_recibo_credito_pagamento' => null,
-                  'data_fornecedor_recibo' => null,
-                  'id_fornecedor_recibo' => null,
-              ]);
+                NGasValeGasFase2::whereIn('id', $valesIds)->update([
+                    'id_recibo_credito_pagamento' => null,
+                    'data_fornecedor_recibo' => null,
+                    'id_fornecedor_recibo' => null,
+                ]);
 
-              TituloSocial::where('id_recibo_fornecedor', $recibo->id)->delete();
-          }
-          $recibo->delete();
-          DB::commit();
-          return response()->json([
-              'success' => true,
-              'message' => 'Recibo excluído com sucesso.'
-          ]);
-      } catch (\Exception $e) {
+                TituloSocial::where('id_recibo_fornecedor', $recibo->id)->delete();
+            }
+            $recibo->delete();
+            DB::commit();
+            return response()->json([
+                'success' => true,
+                'message' => 'Recibo excluído com sucesso.'
+            ]);
+        } catch (\Exception $e) {
           DB::rollBack();
           return response()->json([
               'error' => 'Erro ao excluir recibo: ' . $e->getMessage()
           ], 500);
-      }
+        }
   }
 
 }
