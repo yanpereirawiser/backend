@@ -112,6 +112,9 @@ Route::middleware(['auth:api', 'cors'])->prefix('v1')->group(function () {
   Route::post('/novoReciboSocial', 'NGasController@novoReciboSocial');
   Route::get('/getDadosReciboColigada', 'NGasController@getDadosReciboColigada');
   Route::get('/getDadosReciboFuncionario', 'NGasController@getDadosReciboFuncionario');
+  Route::post('/preValidacaoValeGas', 'NGasController@preValidacaoValeGas');
+  Route::post('/validaValeSocialNg','NGasController@validaValeSocialV2');
+
 });
 
 Route::post('/novaCarga','NGasController@novaCarga');

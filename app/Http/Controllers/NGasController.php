@@ -755,6 +755,84 @@ public function visaoReciboFuncionario(Request $request)
 
     return response()->json(['vales' => $vales_retorno, 'recibo' => $recibo, 'cnpj' => $forn->cpf_cnpj, 'cnpj_filial' => $cnpj_filial]);
   }
+
+  public function validaValeSocialV2(Request $request)
+  {
+      $vales = $request->vales ?? [];
+      $id_fornecedor = $request->id_fornecedor;
+      $filial = empty($request->filial) ? 1 : $request->filial;
+      $now = Carbon::now()->format('Y-m-d H:i:s');
+
+      $vales_retorno = [];
+      $invalidos = [];
+      $validos = [];
+      $total_credito = 0;
+
+      $recibo = new ReciboFornecedorSocial;
+      $recibo->id_filial = $filial;
+      $recibo->id_fornecedor = $id_fornecedor;
+      $recibo->save();
+
+      $lotesSociais = NGasLotes::where('id_tipo_vale', 2)
+          ->where('vencimento_validacao_revenda', '>=', Carbon::now())
+          ->select('id')->get();
+
+      foreach ($vales as $vale) {
+          // Agora o frontend deve enviar o ID do vale escolhido
+          $vl = NGasValeGasFase2::where('id', $vale['id'])
+                ->where('senha_aleatoria', $vale['senha'])
+                ->whereIn('id_lote', $lotesSociais)
+                ->whereNull('id_recibo_credito_pagamento')
+                ->first();
+
+          if (!$vl) {
+              $vales_retorno[$vale['senha']] = [0, "vale não encontrado ou já utilizado"];
+              $invalidos[] = $vale['senha'];
+              continue;
+          }
+
+          if (empty($vl->id_fornecedor_recibo)) {
+              $vl->id_fornecedor_recibo = $id_fornecedor;
+              $vl->data_fornecedor_recibo = $now;
+              $vl->id_recibo_credito_pagamento = $recibo->id;
+              $vl->save();
+
+              $vales_retorno[$vale['senha']] = [1, "OK;" . $vl->lote->valor_un];
+              $total_credito += (float)$vl->lote->valor_un;
+              $validos[] = $vale['senha'];
+
+              TituloSocial::create([
+                  'senha_aleatoria' => $vale['senha'],
+                  'id_lote' => $vl->lote->id ?? null,
+                  'id_valegas' => $vl->id,
+                  'valor' => $vl->lote->valor_un ?? null,
+                  'id_user' => auth()->user()->id,
+                  'id_fornecedor' => $id_fornecedor,
+                  'id_recibo_fornecedor' => $recibo->id
+              ]);
+          } else {
+              $vales_retorno[$vale['senha']] = [0, "Vale já utilizado"];
+              $invalidos[] = $vale['senha'];
+          }
+      }
+
+      $recibo->valor_gerado = $total_credito;
+      $recibo->validados = implode(',', $validos);
+      $recibo->qtd_validados = count($validos);
+      $recibo->invalidos = implode(',', $invalidos);
+      $recibo->qtd_invalidos = count($invalidos);
+      $recibo->save();
+
+      $forn = NGasFornecedores::find($id_fornecedor);
+      $cnpj_filial = $recibo->filial->cnpj ?? '';
+
+      return response()->json([
+          'vales' => $vales_retorno,
+          'recibo' => $recibo,
+          'cnpj' => $forn->cpf_cnpj,
+          'cnpj_filial' => $cnpj_filial
+      ]);
+  }
   public function validaValeColigada(Request $request)
   {
     $vales = $request->vales ?? [];
@@ -1545,6 +1623,50 @@ public function visaoReciboFuncionario(Request $request)
 
       return response()->json($notaFiscal);
 
+  }
+
+
+  public function preValidacaoValeGas(Request $request){
+    $senha_aleatoria = $request->senha_aleatoria;
+    $id_tipo_vale = $request->tipo_vale;
+
+    $vales = NGasValeGasFase2::where('senha_aleatoria',$senha_aleatoria)
+            ->select('id','senha_aleatoria','cod_seq','id_lote','id_recibo_credito_pagamento')
+            ->whereHas('lote',function($q) use ($id_tipo_vale){
+              $q->where('id_tipo_vale',$id_tipo_vale);
+              $q->where('vencimento_validacao_revenda','>=',Carbon::now());
+            })
+            ->get();
+
+    if($vales->count()==0)
+      return response()->json(['msg'=>"Vale nao encontrado ou vencido"],400);
+
+    if($vales->count()>1){
+      if($id_tipo_vale == 2){
+        $recibos = [];
+        foreach($vales as $v){
+          if(!empty($v->id_recibo_credito_pagamento)){
+            $recibos[] = $v->id_recibo_credito_pagamento;
+          }
+        }
+        if (count($recibos) > 0 && count(array_unique($recibos)) === 1) {
+          $titulos = TituloSocial::where('senha_aleatoria',$senha_aleatoria)->get();
+          $idValeGasCorreto = $titulos->last()->id_valegas;
+          foreach($vales as $v){
+            if($v->id != $idValeGasCorreto){
+              $v->id_recibo_credito_pagamento = null;
+              $v->id_fornecedor_recibo = null;
+              $v->data_fornecedor_recibo = null;
+              $v->save();
+            }
+          }
+        }
+      }
+      return response()->json(['msg'=>"Mais de um vale encontrado, selecione o desejado",'vales'=>$vales], 200);
+
+    }
+
+    return response()->json(['msg'=>"Vale encontrado"],200);
   }
 
 
