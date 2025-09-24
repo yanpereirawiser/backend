@@ -1630,43 +1630,87 @@ public function visaoReciboFuncionario(Request $request)
     $senha_aleatoria = $request->senha_aleatoria;
     $id_tipo_vale = $request->tipo_vale;
 
-    $vales = NGasValeGasFase2::where('senha_aleatoria',$senha_aleatoria)
-            ->select('id','senha_aleatoria','cod_seq','id_lote','id_recibo_credito_pagamento')
-            ->whereHas('lote',function($q) use ($id_tipo_vale){
-              $q->where('id_tipo_vale',$id_tipo_vale);
-              $q->where('vencimento_validacao_revenda','>=',Carbon::now());
-            })
-            ->get();
+    $vales = $this->getValesPorSenhaTipoVale($senha_aleatoria, $id_tipo_vale);
 
     if($vales->count()==0)
       return response()->json(['msg'=>"Vale nao encontrado ou vencido"],400);
 
     if($vales->count()>1){
-      if($id_tipo_vale == 2){
-        $recibos = [];
-        foreach($vales as $v){
-          if(!empty($v->id_recibo_credito_pagamento)){
-            $recibos[] = $v->id_recibo_credito_pagamento;
-          }
-        }
-        if (count($recibos) > 0 && count(array_unique($recibos)) === 1) {
-          $titulos = TituloSocial::where('senha_aleatoria',$senha_aleatoria)->get();
-          $idValeGasCorreto = $titulos->last()->id_valegas;
-          foreach($vales as $v){
-            if($v->id != $idValeGasCorreto){
-              $v->id_recibo_credito_pagamento = null;
-              $v->id_fornecedor_recibo = null;
-              $v->data_fornecedor_recibo = null;
-              $v->save();
-            }
-          }
-        }
-      }
+      $vales = $this->conferirTitulosEVales($senha_aleatoria, $id_tipo_vale,$vales);
       return response()->json(['msg'=>"Mais de um vale encontrado, selecione o desejado",'vales'=>$vales], 200);
-
     }
 
-    return response()->json(['msg'=>"Vale encontrado"],200);
+    return response()->json(['msg'=>"Vale encontrado",'vale'=>$vales->first()],200);
+  }
+
+  private function conferirTitulosEVales($senha_aleatoria, $id_tipo_vale,$valesEntrada=null){
+    switch($id_tipo_vale){
+      case 2: //Social
+        $titulos = TituloSocial::where('senha_aleatoria',$senha_aleatoria)
+                  ->get();
+        $vales   = NGasValeGasFase2::where('senha_aleatoria',$senha_aleatoria)
+                  ->whereNotNull('id_recibo_credito_pagamento')
+                  ->whereHas('lote',function($q){
+                    $q->where('id_tipo_vale',2);
+                  })
+                  ->get();
+
+        foreach ($titulos as $titulo) {
+            $valeCorreto = $vales->where('senha_aleatoria', $titulo->senha_aleatoria)->where('id_recibo_credito_pagamento', $titulo->id_recibo_fornecedor);
+            if($valeCorreto->count()>0){
+                $valeCorreto = $valeCorreto->first();
+                if( $titulo->id_valegas != $valeCorreto->id)
+                {
+                    Log::warning("Título {$titulo->id} estava com id_valegas incorreto ({$titulo->id_valegas}), ajustado para {$valeCorreto->id}");
+                    $titulo->id_valegas = $valeCorreto->id;
+                    $titulo->id_lote = $valeCorreto->id_lote;
+                    $titulo->save();
+                }
+            }
+
+        }
+
+        $valesNaoAssociados = $vales->filter(function($vale) use ($titulos) {
+          return !$titulos->contains('id_valegas', $vale->id);
+        });
+        if($valesNaoAssociados->count()>0){
+          foreach($valesNaoAssociados as $vale){
+            $vale->id_recibo_credito_pagamento = null;
+            $vale->id_fornecedor_recibo = null;
+            $vale->data_fornecedor_recibo = null;
+            $vale->save();
+            Log::info("Vale {$vale->senha_aleatoria} desvinculado do recibo {$vale->id_recibo_credito_pagamento}" );
+
+          }
+          $valesEntrada = $this->getValesPorSenhaTipoVale($senha_aleatoria, $id_tipo_vale);
+
+        }
+        return $valesEntrada;
+      case 4: //Funcionario
+        // $titulo = TituloFuncionario::where('senha_aleatoria',$senha_aleatoria)
+        //           ->whereNull('id_recibo_fornecedor')
+        //           ->get();
+        // $vales   = NGasValeGasFase2::where('senha_aleatoria',$senha_aleatoria)
+        //           ->whereNull('id_recibo_credito_pagamento')
+        //           ->whereHas('lote',function($q){
+        //             $q->where('id_tipo_vale',4);
+        //           })
+        //           ->get();
+          return $valesEntrada;
+
+      default:
+        return $valesEntrada;
+
+    }
+  }
+
+  private function getValesPorSenhaTipoVale($senha_aleatoria, $id_tipo_vale){
+    return NGasValeGasFase2::where('senha_aleatoria',$senha_aleatoria)
+                  ->whereHas('lote',function($q){
+                    $q->where('id_tipo_vale',2);
+                  })
+                  ->select('id','senha_aleatoria','cod_seq','id_lote','id_recibo_credito_pagamento','id_fornecedor_recibo','data_fornecedor_recibo')
+                  ->get();
   }
 
 
