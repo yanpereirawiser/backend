@@ -1214,6 +1214,179 @@ public function visaoReciboFuncionario(Request $request)
     return response()->json($data);
   }
 
+  public function validaValeFuncionarioV2(Request $request)
+  {
+      $vales = $request->vales ?? [];
+      $id_filial = $request->id_filial;
+      $nf = $request->nf;
+      $id_fornecedor = $request->id_fornecedor;
+      $filial = empty($request->filial) ? 1 : $request->filial;
+
+      $now = Carbon::now()->subMonthNoOverflow(1)->format('Y-m-d H:i:s');
+      $start_now = Carbon::now()->subMonthNoOverflow(1)->firstOfMonth()->format('Y-m-d');
+      $end_now = Carbon::now()->subMonthNoOverflow(1)->endOfMonth()->format('Y-m-d');
+
+      $vales_retorno = [];
+      $validos = [];
+      $invalidos = [];
+      $validosColig = [];
+      $invalidosColig = [];
+      $total_credito = 0;
+      $total_creditoColig = [];
+
+      $idsLote = NGasLotes::where('id_tipo_vale', 4)
+          ->where('vencimento_validacao_revenda', '>=', Carbon::now())
+          ->pluck('id');
+
+      $forn = NGasFornecedores::find($id_fornecedor);
+      if (!$forn) {
+          return response()->json(['msg' => "Fornecedor não encontrado"], 400);
+      }
+
+      # Obter valor unitário
+      try {
+          $cargas_ativas = ImportacaoCarga::select('id')->where('status', 1)->get();
+          $vals = ImportacaoValores::whereBetween('mes_ano', [$start_now, $end_now])
+              ->whereIn('id_carga', $cargas_ativas)
+              ->where('cnpj_cliente', $forn->cpf_cnpj)
+              ->get();
+
+          if ($vals->count() == 0) {
+              return response()->json(['msg' => "Data de referência não encontrada para este fornecedor"], 500);
+          }
+
+          $val = $vals->last();
+          if ($val->carga->status == 0) {
+              return response()->json(['msg' => "A carga desta data de referência está inativa"], 500);
+          }
+
+          $valor_un = (float)$val->taxa_entrega + (float)$val->preco_venda;
+      } catch (\Exception $e) {
+          return response()->json(['msg' => "Não foi possível obter o valor: " . $e->getMessage()], 500);
+      }
+
+      $vlsColig = [];
+      foreach ($vales as $valeObj) {
+          $idVale = $valeObj['id'] ?? null;
+          $senhaAleatoria = $valeObj['senha_aleatoria'] ?? null;
+
+          if (!$idVale || !$senhaAleatoria) {
+              $vales_retorno['invalidos'][] = [$idVale, "Formato inválido de vale"];
+              continue;
+          }
+
+          $vl = NGasValeGasFase2::where('id', $idVale)
+              ->where('senha_aleatoria', $senhaAleatoria)
+              ->whereIn('id_lote', $idsLote)
+              ->first();
+
+          if (!$vl) {
+              $vales_retorno['invalidos'][$senhaAleatoria] = [0, "Vale não encontrado em lotes ativos"];
+              $invalidos[] = $senhaAleatoria;
+              continue;
+          }
+
+          if (empty($vl->id_recibo_credito_pagamento)) {
+              $coligadaId = $vl->lote->empresa->id;
+
+              $vlsColig[$coligadaId][] = $senhaAleatoria;
+              $vl->id_fornecedor_recibo = $id_fornecedor;
+              $vl->data_fornecedor_recibo = $now;
+              $vl->save();
+
+              $vales_retorno[$coligadaId][$senhaAleatoria] = [1, "OK;" . $valor_un];
+              $total_credito += $valor_un;
+
+              $validos[] = $senhaAleatoria;
+              $validosColig[$coligadaId][] = $senhaAleatoria;
+
+              $total_creditoColig[$coligadaId] = ($total_creditoColig[$coligadaId] ?? 0) + $valor_un;
+          } else {
+              $coligadaId = $vl->lote->empresa->id;
+              $vales_retorno['invalidos'][$senhaAleatoria] = [0, "Vale já utilizado"];
+              $invalidos[] = $senhaAleatoria;
+              $invalidosColig[$coligadaId][] = $senhaAleatoria;
+          }
+      }
+
+      # Gerar recibos
+      $recibosOut = [];
+      if (count($vlsColig) > 0) {
+          foreach ($vlsColig as $coligada => $valesColig) {
+              if (empty($invalidosColig[$coligada])) {
+                  $invalidosColig[$coligada] = [];
+              }
+              $recibo = new ReciboFornecedorFuncionario();
+              $recibo->id_fornecedor = $id_fornecedor;
+              $recibo->id_filial = $filial;
+              $recibo->nf = $nf;
+              $recibo->id_coligada = $coligada;
+              $recibo->valor_gerado = $total_creditoColig[$coligada];
+              $recibo->validados = implode(',', $validosColig[$coligada]);
+              $recibo->qtd_validados = count($validosColig[$coligada]);
+              $recibo->invalidos = implode(',', $invalidosColig[$coligada]);
+              $recibo->qtd_invalidos = count($invalidosColig[$coligada]);
+              $recibo->id_importacao_valores = $val->id;
+              $recibo->save();
+
+              $recibosOut[$coligada][] = $recibo;
+
+              foreach ($valesColig as $senhaAleatoria) {
+                  $vl = NGasValeGasFase2::where('senha_aleatoria', $senhaAleatoria)
+                      ->whereIn('id_lote', $idsLote)
+                      ->first();
+                  if ($vl) {
+                      $vl->id_recibo_credito_pagamento = $recibo->id;
+                      $vl->save();
+                  }
+              }
+          }
+      }
+
+      # Criar títulos
+      foreach ($validos as $senhaAleatoria) {
+          $vl = NGasValeGasFase2::where('senha_aleatoria', $senhaAleatoria)
+              ->whereIn('id_lote', $idsLote)
+              ->first();
+          if ($vl) {
+              TituloFuncionario::create([
+                  'senha_aleatoria' => $senhaAleatoria,
+                  'id_lote' => $vl->lote->id ?? null,
+                  'id_valegas' => $vl->id,
+                  'valor' => $valor_un ?? null,
+                  'id_user' => auth()->user()->id,
+                  'id_fornecedor' => $id_fornecedor,
+                  'id_recibo_fornecedor' => $vl->reciboFuncionarios->id ?? null
+              ]);
+          }
+      }
+
+      # Montar resposta
+      $data = [];
+      if (!empty($recibo->filial)) {
+          $cnpj_filial = $recibo->filial->cnpj;
+          foreach ($recibosOut as $colig => $recs) {
+              foreach ($recs as $rec) {
+                  $data[] = [
+                      'rec' => $rec,
+                      'cnpj' => $rec->fornecedor->cpf_cnpj,
+                      'vales' => $vales_retorno[$colig] ?? [],
+                      'invalidos' => $rec->invalidos,
+                      'coligada' => $rec->coligada,
+                      'taxa_entrega' => (float)$val->taxa_entrega,
+                      'preco_venda' => (float)$val->preco_venda,
+                      'cnpj_filial' => $cnpj_filial,
+                      'id_filial' => $rec->filial->id,
+                  ];
+              }
+          }
+      } else {
+          $data['invalidos'] = $vales_retorno['invalidos'] ?? [];
+      }
+
+      return response()->json($data);
+  }
+
 
   public function novaNotaDebito(Request $request)
   {
@@ -1706,8 +1879,8 @@ public function visaoReciboFuncionario(Request $request)
 
   private function getValesPorSenhaTipoVale($senha_aleatoria, $id_tipo_vale){
     return NGasValeGasFase2::where('senha_aleatoria',$senha_aleatoria)
-                  ->whereHas('lote',function($q){
-                    $q->where('id_tipo_vale',2);
+                  ->whereHas('lote',function($q) use ($id_tipo_vale) {
+                    $q->where('id_tipo_vale',$id_tipo_vale);
                   })
                   ->select('id','senha_aleatoria','cod_seq','id_lote','id_recibo_credito_pagamento','id_fornecedor_recibo','data_fornecedor_recibo')
                   ->get();
