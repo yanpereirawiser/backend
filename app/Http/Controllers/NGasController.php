@@ -1276,7 +1276,6 @@ public function visaoReciboFuncionario(Request $request)
           }
 
           $vl = NGasValeGasFase2::where('id', $idVale)
-              ->where('senha_aleatoria', $senhaAleatoria)
               ->whereIn('id_lote', $idsLote)
               ->first();
 
@@ -1881,7 +1880,9 @@ public function visaoReciboFuncionario(Request $request)
     return NGasValeGasFase2::where('senha_aleatoria',$senha_aleatoria)
                   ->whereHas('lote',function($q) use ($id_tipo_vale) {
                     $q->where('id_tipo_vale',$id_tipo_vale);
+                    $q->where('vencimento_validacao_revenda','>=',Carbon::now());
                   })
+                  ->whereNull('id_recibo_credito_pagamento')
                   ->select('id','senha_aleatoria','cod_seq','id_lote','id_recibo_credito_pagamento','id_fornecedor_recibo','data_fornecedor_recibo')
                   ->get();
   }
