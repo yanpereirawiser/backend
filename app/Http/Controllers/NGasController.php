@@ -98,7 +98,7 @@ public function visaoReciboFuncionario(Request $request)
     }
 
     $limit = intval($request->get('limit', 10));
-    $paginado = $notasQuery->with(['fornecedor.filial', 'coligada'])->paginate($limit);
+    $paginado = $notasQuery->orderBy('id', 'desc')->with(['fornecedor.filial', 'coligada'])->paginate($limit);
 
     $paginado->getCollection()->transform(function ($recibo) {
         $lotes = $recibo->lotes();
@@ -1228,6 +1228,7 @@ public function visaoReciboFuncionario(Request $request)
 
       $vales_retorno = [];
       $validos = [];
+      $idsValidados = [];
       $invalidos = [];
       $validosColig = [];
       $invalidosColig = [];
@@ -1288,7 +1289,7 @@ public function visaoReciboFuncionario(Request $request)
           if (empty($vl->id_recibo_credito_pagamento)) {
               $coligadaId = $vl->lote->empresa->id;
 
-              $vlsColig[$coligadaId][] = $senhaAleatoria;
+              $vlsColig[$coligadaId][] = $idVale;
               $vl->id_fornecedor_recibo = $id_fornecedor;
               $vl->data_fornecedor_recibo = $now;
               $vl->save();
@@ -1297,6 +1298,7 @@ public function visaoReciboFuncionario(Request $request)
               $total_credito += $valor_un;
 
               $validos[] = $senhaAleatoria;
+              $idsValidados[] = $idVale;
               $validosColig[$coligadaId][] = $senhaAleatoria;
 
               $total_creditoColig[$coligadaId] = ($total_creditoColig[$coligadaId] ?? 0) + $valor_un;
@@ -1307,7 +1309,6 @@ public function visaoReciboFuncionario(Request $request)
               $invalidosColig[$coligadaId][] = $senhaAleatoria;
           }
       }
-
       # Gerar recibos
       $recibosOut = [];
       if (count($vlsColig) > 0) {
@@ -1330,8 +1331,8 @@ public function visaoReciboFuncionario(Request $request)
 
               $recibosOut[$coligada][] = $recibo;
 
-              foreach ($valesColig as $senhaAleatoria) {
-                  $vl = NGasValeGasFase2::where('senha_aleatoria', $senhaAleatoria)
+              foreach ($valesColig as $idVale) {
+                  $vl = NGasValeGasFase2::where('id', $idVale)
                       ->whereIn('id_lote', $idsLote)
                       ->first();
                   if ($vl) {
@@ -1343,13 +1344,14 @@ public function visaoReciboFuncionario(Request $request)
       }
 
       # Criar títulos
-      foreach ($validos as $senhaAleatoria) {
-          $vl = NGasValeGasFase2::where('senha_aleatoria', $senhaAleatoria)
-              ->whereIn('id_lote', $idsLote)
-              ->first();
-          if ($vl) {
+      foreach ($idsValidados as $idVale) {
+          $titulo = TituloFuncionario::where('id_valegas', $idVale)
+              ->get();
+          $vl = NGasValeGasFase2::where('id', $idVale)->first();
+
+          if ($titulo->count() == 0) {
               TituloFuncionario::create([
-                  'senha_aleatoria' => $senhaAleatoria,
+                  'senha_aleatoria' => $vl->senha_aleatoria,
                   'id_lote' => $vl->lote->id ?? null,
                   'id_valegas' => $vl->id,
                   'valor' => $valor_un ?? null,
@@ -1357,6 +1359,12 @@ public function visaoReciboFuncionario(Request $request)
                   'id_fornecedor' => $id_fornecedor,
                   'id_recibo_fornecedor' => $vl->reciboFuncionarios->id ?? null
               ]);
+          }else{
+              Log::info("Título já existe para vale id: $idVale");
+              foreach($titulo as $t){
+                 $t->id_recibo_fornecedor = $vl->reciboFuncionarios->id ?? null;
+                 $t->save();
+              }
           }
       }
 
@@ -1811,7 +1819,9 @@ public function visaoReciboFuncionario(Request $request)
       $vales = $this->conferirTitulosEVales($senha_aleatoria, $id_tipo_vale,$vales);
       return response()->json(['msg'=>"Mais de um vale encontrado, selecione o desejado",'vales'=>$vales], 200);
     }
-
+     $vales = $vales->where('id_recibo_credito_pagamento',null);
+     if($vales->count()==0)
+      return response()->json(['msg'=>"Vale ja utilizado"],400);
     return response()->json(['msg'=>"Vale encontrado",'vale'=>$vales->first()],200);
   }
 
@@ -1882,7 +1892,6 @@ public function visaoReciboFuncionario(Request $request)
                     $q->where('id_tipo_vale',$id_tipo_vale);
                     $q->where('vencimento_validacao_revenda','>=',Carbon::now());
                   })
-                  ->whereNull('id_recibo_credito_pagamento')
                   ->select('id','senha_aleatoria','cod_seq','id_lote','id_recibo_credito_pagamento','id_fornecedor_recibo','data_fornecedor_recibo')
                   ->get();
   }
