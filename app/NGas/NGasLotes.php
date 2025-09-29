@@ -45,7 +45,9 @@ class NGasLotes extends Model
     'observacao_ebs',
     'data_validacao_ebs',
     'ebs_valido',
-    'importacao_ativa'
+    'importacao_ativa',
+    'nota_fiscal_sap',
+    'documento_faturamento_sap',
   ];
 
   public function exportarCsvGrafica()

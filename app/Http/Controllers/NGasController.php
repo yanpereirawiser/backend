@@ -241,6 +241,8 @@ public function visaoReciboFuncionario(Request $request)
   }
   public function lancarNotaFiscalGoverno(Request $request)
   {
+
+
     $numero_nota = $request->numero_nota;
     $data_emissao = $request->data_emissao;
     $valor = $request->valor;
@@ -252,6 +254,12 @@ public function visaoReciboFuncionario(Request $request)
       'valor' => $valor,
       'id_user_criacao' => auth()->user()->id,
     ]);
+
+    $lote = NGasLotes::find($id_nota_social);
+
+    $lote->documento_faturamento_sap = $request->documento_faturamento;
+    $lote->nota_fiscal_sap = $request->numero_nota;
+    $lote->save();
     return response()->json($nf);
   }
   public function lancarPagamentoNotaFiscalGoverno(Request $request)
@@ -703,6 +711,7 @@ public function visaoReciboFuncionario(Request $request)
   {
     $vales = $request->vales ?? [];
     $id_fornecedor = $request->id_fornecedor;
+    $ordem_venda = $request->ordem_venda ?? '';
     $filial = empty($request->filial) ? 1 : $request->filial;
     $now = Carbon::now()->format('Y-m-d H:i:s');
     $vales_retorno = array();
@@ -761,16 +770,10 @@ public function visaoReciboFuncionario(Request $request)
       $cnpj_filial = $recibo->filial->cnpj;
     }
 
-    $docFaturamento = "";
-    if($vl->lote->notaSocial == null){
-      Log::error("Lote sem nota social: ".$vl->lote->id);
-      $docFaturamento = "";
-    }else{
-      $docFaturamento = $vl->lote->notaSocial->documento_faturamento;
-    }
+    $docFaturamento = $vl->lote->documento_faturamento;
 
     //Chamar API do SAP
-    $retorno = $this->criarOrdemRemessaEntregaFutura($recibo->id,$vl->lote->notaSocial->documento_faturamento,"0123456");
+    $retorno = $this->criarOrdemRemessaEntregaFutura($recibo->id,$vl->lote->documento_faturamento,$ordem_venda);
     Log::info("Retorno SAP Ordem Venda Social: ".json_encode($retorno));
 
 
