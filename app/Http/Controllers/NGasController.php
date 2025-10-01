@@ -773,9 +773,16 @@ public function visaoReciboFuncionario(Request $request)
     $docFaturamento = $vl->lote->documento_faturamento;
 
     //Chamar API do SAP
-    $retorno = $this->criarOrdemRemessaEntregaFutura($recibo->id,$vl->lote->documento_faturamento,$ordem_venda);
+    $retorno = $this->criarOrdemRemessaEntregaFutura($recibo->id,$docFaturamento,$ordem_venda);
     Log::info("Retorno SAP Ordem Venda Social: ".json_encode($retorno));
-
+    if(!empty($retorno->response_sap->data->d->SalesOrder)){
+      $numero_ordem_sap = $retorno->response_sap->data->d->SalesOrder;
+      Log::info("Ordem de Venda Social criada no SAP: ".$numero_ordem_sap);
+      $recibo->numero_ordem_sap = $numero_ordem_sap;
+      $recibo->save();
+    }else{
+      Log::error("Erro ao criar Ordem de Venda Social no SAP: ".json_encode($retorno));
+    }
 
     return response()->json(['vales' => $vales_retorno, 'recibo' => $recibo, 'cnpj' => $forn->cpf_cnpj, 'cnpj_filial' => $cnpj_filial]);
   }
