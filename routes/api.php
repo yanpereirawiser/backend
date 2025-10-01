@@ -81,6 +81,7 @@ Route::middleware(['auth:api', 'cors'])->prefix('v1')->group(function () {
   Route::resource('/notaCredito', 'NotaDeCreditoController');
   Route::resource('/recibo', 'ReciboController');
   Route::resource('/filiais', 'FiliaisController');
+  Route::get('/get-filiais', 'FiliaisController@getFiliais');
   Route::resource('/tiposVale', 'TiposValeController');
   Route::resource('/statusLote', 'StatusLoteController');
   Route::resource('/notasDebitoFuncionario', 'NotaDebitoFuncionariosController');
@@ -111,6 +112,10 @@ Route::middleware(['auth:api', 'cors'])->prefix('v1')->group(function () {
   Route::post('/novoReciboSocial', 'NGasController@novoReciboSocial');
   Route::get('/getDadosReciboColigada', 'NGasController@getDadosReciboColigada');
   Route::get('/getDadosReciboFuncionario', 'NGasController@getDadosReciboFuncionario');
+  Route::post('/preValidacaoValeGas', 'NGasController@preValidacaoValeGas');
+  Route::post('/validaValeSocialNg','NGasController@validaValeSocialV2');
+  Route::post('/validaValeFuncionariosNg','NGasController@validaValeFuncionarioV2');
+
 });
 
 Route::post('/novaCarga','NGasController@novaCarga');
