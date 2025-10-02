@@ -62,6 +62,7 @@ Route::middleware(['cors'])->prefix('v1')->group(function () {
   Route::resource('/perfil', 'PerfilController');
   Route::resource('/modulo', 'ModuloController');
   Route::resource('/lote', 'NgLoteController');
+  Route::get('/filter', 'NgLoteController@filterLote');
   Route::resource('/perfilPermissoes', 'PerfilModuloPermissaoController');
   Route::get('/downloadNgasLote', 'NGasController@downloadNgasLote');
   Route::post('/consultaTipoBaixaVales', 'NGasController@consultaTipoBaixaVales');
@@ -95,7 +96,6 @@ Route::middleware(['auth:api', 'cors'])->prefix('v1')->group(function () {
   Route::post('/atualizarNotaFiscal/{id}','NGasController@atualizarNotaFiscal');
 
   Route::get('/getNfById/{id}', 'NGasController@getNfById');
-
 
   Route::post('/novaCarga','NGasController@novaCarga');
   Route::post('/editarPerfil', 'NGasController@editarPerfil');
