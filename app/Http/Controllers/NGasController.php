@@ -1562,4 +1562,20 @@ class NGasController extends Controller
     return response()->json($notaFiscal->nf);
   }
 
+  public function validacaoCargaImportacao()
+  {
+    $mesAnoAtual = date('Y-m-') . '01';
+
+    $importacao = DB::table('importacao_cargas')
+    ->where('mes_ano', $mesAnoAtual)
+    ->where('status', 1)
+    ->exists();
+
+    if(!$importacao) {
+      return response()->json(false);
+    }
+
+    return response()->json(true);
+  }
+
 }
