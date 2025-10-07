@@ -797,6 +797,7 @@ public function visaoReciboFuncionario(Request $request)
       $ordem_venda = $request->ordem_venda ?? '';
       $filial = empty($request->filial) ? 1 : $request->filial;
       $now = Carbon::now()->format('Y-m-d H:i:s');
+      $documentoFaturamentoLote = '';
 
       $vales_retorno = [];
       $invalidos = [];
@@ -845,6 +846,8 @@ public function visaoReciboFuncionario(Request $request)
                   'id_fornecedor' => $id_fornecedor,
                   'id_recibo_fornecedor' => $recibo->id
               ]);
+              $docFaturamento = $vl->lote->documento_faturamento_sap;
+
           } else {
               $vales_retorno[$vale['senha']] = [0, "Vale já utilizado"];
               $invalidos[] = $vale['senha'];
@@ -858,21 +861,11 @@ public function visaoReciboFuncionario(Request $request)
       $recibo->qtd_invalidos = count($invalidos);
       $recibo->save();
 
-       $docFaturamento = $vl->lote->documento_faturamento;
+      Log::info("Payloada Ordem Venda: ".json_encode([$recibo->id,$ordem_venda,$docFaturamento]));
 
       //Chamar API do SAP
-      $retorno = $this->criarOrdemRemessaEntregaFutura($recibo->id,$docFaturamento,$ordem_venda);
+      $retorno = $this->criarOrdemRemessaEntregaFutura($recibo->id,$ordem_venda,$docFaturamento);
       Log::info("Retorno SAP Ordem Venda Social: ".json_encode($retorno));
-      if(!empty($retorno->response_sap->data->d->SalesOrder)){
-        $numero_ordem_sap = $retorno->response_sap->data->d->SalesOrder;
-        Log::info("Ordem de Venda Social criada no SAP: ".$numero_ordem_sap);
-        $recibo->numero_ordem_sap = $numero_ordem_sap;
-        $recibo->save();
-      }else{
-        Log::error("Erro ao criar Ordem de Venda Social no SAP: ".json_encode($retorno));
-      }
-
-
       $forn = NGasFornecedores::find($id_fornecedor);
       $cnpj_filial = $recibo->filial->cnpj ?? '';
 
