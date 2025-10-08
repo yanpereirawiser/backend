@@ -846,7 +846,7 @@ public function visaoReciboFuncionario(Request $request)
                   'id_fornecedor' => $id_fornecedor,
                   'id_recibo_fornecedor' => $recibo->id
               ]);
-              $docFaturamento = $vl->lote->documento_faturamento_sap;
+              $documentoFaturamentoLote = $vl->lote->documento_faturamento_sap;
 
           } else {
               $vales_retorno[$vale['senha']] = [0, "Vale já utilizado"];
@@ -861,10 +861,10 @@ public function visaoReciboFuncionario(Request $request)
       $recibo->qtd_invalidos = count($invalidos);
       $recibo->save();
 
-      Log::info("Payloada Ordem Venda: ".json_encode([$recibo->id,$ordem_venda,$docFaturamento]));
+      Log::info("Payloada Ordem Venda: ".json_encode([$recibo->id,$ordem_venda,$documentoFaturamentoLote]));
 
       //Chamar API do SAP
-      $retorno = $this->criarOrdemRemessaEntregaFutura($recibo->id,$ordem_venda,$docFaturamento);
+      $retorno = $this->criarOrdemRemessaEntregaFutura($recibo->id,$ordem_venda,$documentoFaturamentoLote);
       Log::info("Retorno SAP Ordem Venda Social: ".json_encode($retorno));
       $forn = NGasFornecedores::find($id_fornecedor);
       $cnpj_filial = $recibo->filial->cnpj ?? '';
