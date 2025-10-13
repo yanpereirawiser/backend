@@ -239,6 +239,14 @@ public function visaoReciboFuncionario(Request $request)
       return response()->json(['msg'=>$e->getMessage(),'type'=>"error"],500);
     }
   }
+
+  public function getNotaFiscalGoverno (Request $request){
+    $id_nota_social = $request->id;
+    $nfs = NGasNFGov::where('id_nota_social',$id_nota_social)->get();
+    $lote = NGasLotes::select(['documento_faturamento_sap','nota_fiscal_sap'])->find($id_nota_social);
+    if($nfs->count()>0) $nfs = $nfs->last();
+    return response()->json(['nf'=>$nfs,'lote'=>$lote]);
+  }
   public function lancarNotaFiscalGoverno(Request $request)
   {
 
@@ -247,13 +255,24 @@ public function visaoReciboFuncionario(Request $request)
     $data_emissao = $request->data_emissao;
     $valor = $request->valor;
     $id_nota_social = $request->id_nota_social;
-    $nf = NGasNFGov::create([
-      'id_nota_social' => $id_nota_social,
-      'numero' => $numero_nota,
-      'data_emissao' => $data_emissao,
-      'valor' => $valor,
-      'id_user_criacao' => auth()->user()->id,
-    ]);
+
+    $nfs = NGasNFGov::where('id_nota_social',$id_nota_social)->get();
+    if($nfs->count()>0){
+      $nf = $nfs->last();
+      $nf->numero = $numero_nota;
+      $nf->data_emissao = $data_emissao;
+      $nf->valor = $valor;
+      $nf->id_user_criacao = auth()->user()->id;
+      $nf->save();
+    }else{
+      $nf = NGasNFGov::create([
+        'id_nota_social' => $id_nota_social,
+        'numero' => $numero_nota,
+        'data_emissao' => $data_emissao,
+        'valor' => $valor,
+        'id_user_criacao' => auth()->user()->id,
+      ]);
+    }
 
     $lote = NGasLotes::find($id_nota_social);
 

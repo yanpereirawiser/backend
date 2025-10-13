@@ -146,7 +146,7 @@ Route::middleware(['auth:api','cors'])->group(function () {
     Route::get('/contabilidadeNotasSociais','NGasController@contabilidadeNotasSociais');
     Route::get('/visaoReciboSocial','NGasController@visaoReciboSocial');
     Route::get('/visaoReciboFuncionario','NGasController@visaoReciboFuncionario');
-    // Route::get('/lancarNotaFiscalGoverno','NGasController@lancarNotaFiscalGoverno');
+    Route::get('/getNotaFiscalGoverno','NGasController@getNotaFiscalGoverno');
 
     Route::group(['prefix' => 'relatorios'], function () {
       Route::get('/contabilidadeSocialV2','NGasRelatorioController@contabilidadeSocialV2');
