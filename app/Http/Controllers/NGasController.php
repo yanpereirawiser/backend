@@ -1038,6 +1038,13 @@ public function visaoReciboFuncionario(Request $request)
           ->where('id_coligada',$id_coligada)
           ->whereBetween('created_at',[$cpMin,$cpMax])
           ->update(['id_nota_debito_funcionario' => $notaDebito->id,'mes_ref_nota_debito'=>$mes_ref,'data_vinculo_nota_debito'=>$now]);
+
+           try{
+          $retorno = $this->sapService->criarNotaDebitoFuncionarios(["numero_nota_debito" => $notaDebito->id]);
+          Log::info("Retorno SAP Nota Débito Funcionários: ".json_encode($retorno));
+        }catch(Exception $e){
+          Log::error("Erro ao criar nota de débito no SAP", ['error' => $e->getMessage()]);
+        }
           return response()->json($notaDebito,200);
         }else{
           return response()->json(["msg"=>"Não foram encontrados recibos disponíveis neste período, tente novamente usando outro filtro"],500);
@@ -1090,6 +1097,7 @@ public function visaoReciboFuncionario(Request $request)
         $data = [
           'nota_fechamento' => $nota_fechamento
         ];
+
         return response()->json($data,200);
       }
     }catch(Exception $e){
@@ -1447,6 +1455,15 @@ public function visaoReciboFuncionario(Request $request)
                       'cnpj_filial' => $cnpj_filial,
                       'id_filial' => $rec->filial->id,
                   ];
+
+                  try{
+                    $retorno = $this->sapService->criarNotaCreditoFuncionarios(["id_recibo" => $rec->id]);
+                    Log::info("Retorno SAP Ordem Venda Social: ".json_encode($retorno));
+                  }
+                  catch(\Exception $e){
+                    Log::error("Erro ao criar nota de crédito no SAP para recibo id: ".$rec->id." - ".$e->getMessage());
+                  }
+
               }
           }
       } else {

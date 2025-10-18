@@ -56,9 +56,9 @@ class IntegracoesSapService
         }
     }
 
-    public function criarNotaDebito(array $payload)
+    public function criarNotaDebitoFuncionarios(array $payload)
     {
-        return $this->postJson('/sap/nota-debito', $payload);
+        return $this->postJson('/api/v1/integracao_genesis/funcionarios/criar_nota_debito', $payload);
     }
 
     public function criarNotaCreditoSocial(array $payload)
@@ -68,7 +68,7 @@ class IntegracoesSapService
 
     public function criarNotaCreditoFuncionarios(array $payload)
     {
-        return $this->postJson('/sap/nota-credito', $payload);
+        return $this->postJson('/api/v1/integracao_genesis/funcionarios/criar_nota_credito', $payload);
     }
 
     public function criarOrdemVendaSocial(array $payload)
