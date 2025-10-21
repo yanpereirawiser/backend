@@ -60,8 +60,10 @@ Route::middleware(['cors'])->prefix('v1')->group(function () {
   Route::post('/redefinirSenha', 'NGasController@redefinirSenha');
   Route::post('/setarNovaSenha', 'NGasController@setarNovaSenha');
   Route::resource('/perfil', 'PerfilController');
+  Route::get('/perfilFilter', 'PerfilController@filter');
   Route::resource('/modulo', 'ModuloController');
   Route::resource('/lote', 'NgLoteController');
+  Route::get('/filter', 'NgLoteController@filterLote');
   Route::resource('/perfilPermissoes', 'PerfilModuloPermissaoController');
   Route::get('/downloadNgasLote', 'NGasController@downloadNgasLote');
   Route::post('/consultaTipoBaixaVales', 'NGasController@consultaTipoBaixaVales');
@@ -70,8 +72,10 @@ Route::middleware(['cors'])->prefix('v1')->group(function () {
 
 
 Route::middleware(['auth:api', 'cors'])->prefix('v1')->group(function () {
+   Route::get('/validacaoCarga','NGasController@validacaoCargaImportacao');
   Route::resource('/empresa', 'NGasEmpresasController');
   Route::resource('/fornecedor', 'FornecedorController');
+  Route::get('/fornecedorFilter', 'FornecedorController@filter');
   Route::resource('/usuario', 'UsuarioController');
   Route::resource('/notaDebito', 'NotaDeDebitoController');
   Route::resource('/notaDebitoFuncionario', 'NotaDeDebitoFuncionarioController');
@@ -81,6 +85,7 @@ Route::middleware(['auth:api', 'cors'])->prefix('v1')->group(function () {
   Route::resource('/notaCredito', 'NotaDeCreditoController');
   Route::resource('/recibo', 'ReciboController');
   Route::resource('/filiais', 'FiliaisController');
+  Route::get('/get-filiais', 'FiliaisController@getFiliais');
   Route::resource('/tiposVale', 'TiposValeController');
   Route::resource('/statusLote', 'StatusLoteController');
   Route::resource('/notasDebitoFuncionario', 'NotaDebitoFuncionariosController');
@@ -91,7 +96,9 @@ Route::middleware(['auth:api', 'cors'])->prefix('v1')->group(function () {
   Route::resource('/recibosFornecedorFuncionarios', 'RecibosFornecedorFuncionariosController');
   Route::post('/csvLote', 'NGasController@csvLote');
   Route::post('/emitirNotaDebitoFuncionarios','NGasController@emitirNotaDebitoFuncionarios');
+  Route::post('/atualizarNotaFiscal/{id}','NGasController@atualizarNotaFiscal');
 
+  Route::get('/getNfById/{id}', 'NGasController@getNfById');
 
   Route::post('/novaCarga','NGasController@novaCarga');
   Route::post('/editarPerfil', 'NGasController@editarPerfil');
@@ -129,6 +136,7 @@ Route::middleware(['auth:api','cors'])->group(function () {
     Route::get('/contabilidadeNotasFuncionario','NGasController@contabilidadeNotasFuncionario');
     Route::get('/visaoRecibo','NGasController@visaoRecibo');
     Route::get('/detalhesVale','NGasController@detalhesVale');
+
 
     //social
     Route::post('/validaValeSocial','NGasController@validaValeSocial');
