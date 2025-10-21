@@ -119,10 +119,10 @@ Route::middleware(['auth:api', 'cors'])->prefix('v1')->group(function () {
   Route::post('/validaValeSocialNg','NGasController@validaValeSocialV2');
   Route::post('/validaValeFuncionariosNg','NGasController@validaValeFuncionarioV2');
 
+  Route::get('/permissoesMenu', 'NGasPermissoesController@permissoesMenu');
 });
 
-Route::post('/novaCarga','NGasController@novaCarga');
-Route::post('/validaValeFuncionario','NGasController@validaValeFuncionario');
+
 
 Route::middleware(['auth:api','cors'])->group(function () {
     Route::post('/msgNgas','NGasController@msgNGas');
@@ -189,11 +189,4 @@ Route::post('webhookWhatsapp', "WebhookController@whatsapp");
 
 Route::apiResource('companies', 'CompanyController');
 
-
-
-Route::get('/contabilidadeSaldo','NGasRelatorioController@contabilidadeSaldo');
 Route::get('/contablilidadeSocialV2','NGasRelatorioController@contablilidadeSocialV2');
-Route::get('/cobrancaSocial','NGasRelatorioController@cobrancaSocial');
-
-Route::get('/cobrancaFinanceiroFuncionarios','NGasRelatorioController@cobrancaFinanceiroFuncionarios');
-Route::get('/contabilidadeEmitidosFuncionarios','NGasRelatorioController@contabilidadeEmitidosFuncionarios');
