@@ -120,6 +120,8 @@ Route::middleware(['auth:api', 'cors'])->prefix('v1')->group(function () {
   Route::post('/validaValeFuncionariosNg','NGasController@validaValeFuncionarioV2');
 
   Route::get('/permissoesMenu', 'NGasPermissoesController@permissoesMenu');
+  Route::post('/excluirReciboFuncionario', 'NGasController@excluirReciboFuncionario');
+  Route::post('/excluirReciboSocial', 'NGasController@excluirReciboSocial');
 });
 
 
