@@ -53,85 +53,85 @@ class NGasController extends Controller
       $this->sapService = $sapService;
   }
 
-public function visaoReciboFuncionario(Request $request)
-{
+  public function visaoReciboFuncionario(Request $request)
+  {
     $notasQuery = ReciboFornecedorFuncionario::query();
     $revs = NGasFornecedores::query();
     $revFilter = 0;
 
     if (!empty($request->id_recibo)) {
-        $notasQuery->where('id', $request->id_recibo);
+      $notasQuery->where('id', $request->id_recibo);
     } else {
-        if (!empty($request->data_inicio)) {
-            $notasQuery->where('created_at', '>=', Carbon::parse($request->data_inicio));
-        } else {
-            $notasQuery->where('created_at', '>', Carbon::now()->subDays(90));
-        }
+      if (!empty($request->data_inicio)) {
+        $notasQuery->where('created_at', '>=', Carbon::parse($request->data_inicio));
+      } else {
+        $notasQuery->where('created_at', '>', Carbon::now()->subDays(90));
+      }
 
-        if (!empty($request->data_fim)) {
-            $notasQuery->where('created_at', '<=', $request->data_fim);
-        }
+      if (!empty($request->data_fim)) {
+        $notasQuery->where('created_at', '<=', $request->data_fim);
+      }
 
-        if (!empty($request->nome_lote)) {
-            $lotesId = NGasLotes::where('nome_lote', 'like', "%$request->nome_lote%")->pluck('id');
-            $notasQuery->whereIn('id_lote', $lotesId);
-        }
+      if (!empty($request->nome_lote)) {
+        $lotesId = NGasLotes::where('nome_lote', 'like', "%$request->nome_lote%")->pluck('id');
+        $notasQuery->whereIn('id_lote', $lotesId);
+      }
 
-        if (!empty($request->id_filial)) {
-            $notasQuery->where('id_filial', $request->id_filial);
-        }
+      if (!empty($request->id_filial)) {
+        $notasQuery->where('id_filial', $request->id_filial);
+      }
 
-        if (!empty($request->cnpjRev)) {
-            $revFilter = 1;
-            $revs->where('cpf_cnpj', 'like', "%$request->cnpjRev%");
-        }
+      if (!empty($request->cnpjRev)) {
+        $revFilter = 1;
+        $revs->where('cpf_cnpj', 'like', "%$request->cnpjRev%");
+      }
 
-        if (!empty($request->nomeRev)) {
-            $revFilter = 1;
-            $revs->where('nome', 'like', "%$request->nomeRev%");
-        }
+      if (!empty($request->nomeRev)) {
+        $revFilter = 1;
+        $revs->where('nome', 'like', "%$request->nomeRev%");
+      }
 
-        if (!empty($request->nf)) {
-            $notasQuery->where('nf', 'like', "%$request->nf%");
-        }
+      if (!empty($request->nf)) {
+        $notasQuery->where('nf', 'like', "%$request->nf%");
+      }
 
-        if (isset($request->ebs_lancado) && $request->ebs_lancado !== '') {
-            $notasQuery->where('ebs_valido', $request->ebs_lancado);
-        }
+      if (isset($request->ebs_lancado) && $request->ebs_lancado !== '') {
+        $notasQuery->where('ebs_valido', $request->ebs_lancado);
+      }
 
-        if ($revFilter > 0) {
-            $revsId = $revs->pluck('id');
-            $notasQuery->whereIn('id_fornecedor', $revsId);
-        }
+      if ($revFilter > 0) {
+        $revsId = $revs->pluck('id');
+        $notasQuery->whereIn('id_fornecedor', $revsId);
+      }
     }
 
     $limit = intval($request->get('limit', 10));
     $paginado = $notasQuery->orderBy('id', 'desc')->with(['fornecedor.filial', 'coligada'])->paginate($limit);
 
     $paginado->getCollection()->transform(function ($recibo) {
-        $lotes = $recibo->lotes();
-        $strLotes = collect($lotes)->pluck('id_lote')->implode(',');
+      $lotes = $recibo->lotes();
+      $strLotes = collect($lotes)->pluck('id_lote')->implode(',');
 
-        return [
-            'recibo' => $recibo->id,
-            'lote' => $strLotes ?: 'Não Informado',
-            'nota_debito' => $recibo->id_nota_debito_funcionario ?? 'Indefinida',
-            'fornecedor' => $recibo->fornecedor->nome ?? 'Desconhecido',
-            'recibo_nf' => $recibo->nf ?? 'Não Informada',
-            'fornecedorCnpj' => $recibo->fornecedor->cpf_cnpj ?? '',
-            'filial' => $recibo->fornecedor->filial->razao_social ?? '',
-            'id_filial' => $recibo->fornecedor->filial->id ?? '',
-            'coligada' => $recibo->coligada->nome ?? 'Não Informada',
-            'valor_recibo' => $recibo->valor_gerado,
-            'lancado_ebs' => $recibo->ebs_valido,
-            'qtd_validados' => $recibo->qtd_validados,
-            'nf' => $recibo->nf,
-            'baixado' => $recibo->is_pago
-        ];
+      return [
+        'recibo' => $recibo->id,
+        'lote' => $strLotes ?: 'Não Informado',
+        'nota_debito' => $recibo->id_nota_debito_funcionario ?? 'Indefinida',
+        'fornecedor' => $recibo->fornecedor->nome ?? 'Desconhecido',
+        'recibo_nf' => $recibo->nf ?? 'Não Informada',
+        'fornecedorCnpj' => $recibo->fornecedor->cpf_cnpj ?? '',
+        'filial' => $recibo->fornecedor->filial->razao_social ?? '',
+        'id_filial' => $recibo->fornecedor->filial->id ?? '',
+        'coligada' => $recibo->coligada->nome ?? 'Não Informada',
+        'valor_recibo' => $recibo->valor_gerado,
+        'lancado_ebs' => $recibo->ebs_valido,
+        'qtd_validados' => $recibo->qtd_validados,
+        'nf' => $recibo->nf,
+        'baixado' => $recibo->is_pago
+      ];
     });
 
     return response()->json($paginado);
-}
+  }
 
   // public function statusImportacao(){
   //   $id = session('import');
@@ -143,28 +143,29 @@ public function visaoReciboFuncionario(Request $request)
   //       'total_rows' => (int) cache("total_rows_$id"),
   //   ]);
   // }
-  public function novaCarga(Request $request){
-    try{
+  public function novaCarga(Request $request)
+  {
+    try {
       $arq = $request->file;
-      $mes_ref = Carbon::createFromFormat('Y-m-d',$request->mes_ref)->format("Y-m-01");
+      $mes_ref = Carbon::createFromFormat('Y-m-d', $request->mes_ref)->format("Y-m-01");
 
       $id = Carbon::now()->timestamp;
-      session([ 'import' => $id ]);
-      ImportacaoCarga::where('mes_ano', $mes_ref)->update(['status'=> 0]);
+      session(['import' => $id]);
+      ImportacaoCarga::where('mes_ano', $mes_ref)->update(['status' => 0]);
       $carga = new ImportacaoCarga();
       $carga->mes_ano = $mes_ref;
       $carga->status = 1;
       $carga->save();
-      $acomp = AcompanhamentoImportacao::create(['id_carga'=>$carga->id,'status'=>1]);
+      $acomp = AcompanhamentoImportacao::create(['id_carga' => $carga->id, 'status' => 1]);
       $file = $request->file('file');
       $fileTmp = $request->file('file')->store('temp');
       if (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN') {
-        $path = storage_path('app') . '\\' . str_replace("/","\\",$fileTmp);
+        $path = storage_path('app') . '\\' . str_replace("/", "\\", $fileTmp);
       } else {
-        $path = storage_path('app') . '/' . str_replace("\\","/",$fileTmp);
+        $path = storage_path('app') . '/' . str_replace("\\", "/", $fileTmp);
       }
 
-      $acomp->arquivo = $path.'/'.$file->path();
+      $acomp->arquivo = $path . '/' . $file->path();
       $acomp->status = 1;
       $acomp->start = Carbon::now();
       $acomp->id_carga = $carga->id;
@@ -172,16 +173,15 @@ public function visaoReciboFuncionario(Request $request)
       $idAcomp = $acomp->id;
 
       dispatch(new CargaImportacaoJob(
-          $path,
-          $acomp,
-          $carga->id,
-          $idAcomp
+        $path,
+        $acomp,
+        $carga->id,
+        $idAcomp
       ));
 
-      return response()->json('Dados importados com sucesso',200);
-
-    }catch(\Exception $e){
-      return response()->json(['msg'=> $e->getMessage()],500);
+      return response()->json('Dados importados com sucesso', 200);
+    } catch (\Exception $e) {
+      return response()->json(['msg' => $e->getMessage()], 500);
     }
   }
 
@@ -192,7 +192,7 @@ public function visaoReciboFuncionario(Request $request)
       $id = $request->id;
       $rec = ReciboFornecedorFuncionario::find($id);
       $reg = explode(",", $rec->validados);
-      $mes_ref = Carbon::createFromFormat('Y-m-d H:i:s',$rec->created_at)->subMonthNoOverflow(1)->format("Y-m-01");
+      $mes_ref = Carbon::createFromFormat('Y-m-d H:i:s', $rec->created_at)->subMonthNoOverflow(1)->format("Y-m-01");
       $cnpj_rev = $rec->fornecedor->cpf_cnpj;
       // $cargas_ativas = ImportacaoCarga::select('id')->where('status', 1)->get();
       // $custos = ImportacaoValores::where(['cnpj_cliente'=>$cnpj_rev,'mes_ano'=>$mes_ref])->whereIn('id_carga',$cargas_ativas)->first();
@@ -210,14 +210,13 @@ public function visaoReciboFuncionario(Request $request)
       return response()->json([
         'recibo' => $rec,
         'filial' => $filial,
-        'custo'=>$custo,
-        'preco_venda'=>$p_venda,
-        'taxa_entrega'=>$taxa_entrega,
+        'custo' => $custo,
+        'preco_venda' => $p_venda,
+        'taxa_entrega' => $taxa_entrega,
       ]);
     } catch (\Exception $e) {
-      return response()->json(['msg'=>$e->getMessage(),'type'=>"error"],500);
+      return response()->json(['msg' => $e->getMessage(), 'type' => "error"], 500);
     }
-
   }
   public function getDadosReciboColigada(Request $request)
   {
@@ -236,7 +235,7 @@ public function visaoReciboFuncionario(Request $request)
         'filial' => $filial
       ]);
     } catch (\Exception $e) {
-      return response()->json(['msg'=>$e->getMessage(),'type'=>"error"],500);
+      return response()->json(['msg' => $e->getMessage(), 'type' => "error"], 500);
     }
   }
 
@@ -313,7 +312,7 @@ public function visaoReciboFuncionario(Request $request)
     if (!empty($request->data_fim)) {
       $notas->where('id', '<', $request->data_fim);
     }
-    $notas = $notas->orderBy('id','asc')->get();
+    $notas = $notas->orderBy('id', 'asc')->get();
     $arr_saida = [];
     foreach ($notas as $recibo) {
       $lotes = $recibo->lotes();
@@ -329,7 +328,7 @@ public function visaoReciboFuncionario(Request $request)
               'nota_debito' => $l->notaDebito->id ?? 'n/a',
               'valor_recibo' => $recibo->valor_gerado,
               'lancado_ebs' => $recibo->ebs_valido,
-              'baixado' => $recibo->is_pago,
+              'baixado' => $recibo->is_pago ? 'Sim' : 'Não',
               'nf' => $recibo->nf
             ];
             $arr_saida[] = $ar;
@@ -391,11 +390,11 @@ public function visaoReciboFuncionario(Request $request)
     $notas = $notas->get();
     $arr_saida = [];
     // $arrErr = [];
-    try{
+    try {
       foreach ($notas as $recibo) {
         $lotes = $recibo->lotes();
-        if($lotes==null){
-         continue;
+        if ($lotes == null) {
+          continue;
         }
         if (sizeOf($lotes) > 0) {
           foreach ($lotes as $lt) {
@@ -412,22 +411,20 @@ public function visaoReciboFuncionario(Request $request)
                 'valor_recibo' => ((float)$l->valor_un * (float)$lt->qtdVales),
                 'lancado_ebs' => $recibo->ebs_valido,
                 'qtd_validados' => $recibo->qtd_validados,
-                'baixado' => $recibo->is_pago ?? ''
+                'baixado' => $recibo->is_pago ? "Sim" : 'Não'
               ];
               $arr_saida[] = $ar;
             }
           }
-        }else{
+        } else {
           // array_push($arrErr,$recibo->validados,$recibo);
         }
       }
       return response()->json($arr_saida);
-    }catch(\Exception $e){
+    } catch (\Exception $e) {
       Log::error($e->getMessage());
-      return response()->json('Erro ao obter valores, Lotes sem notas sociais',500);
+      return response()->json('Erro ao obter valores, Lotes sem notas sociais', 500);
     }
-
-
   }
   public function lancarReciboFornecedorSocial(Request $request)
   {
@@ -595,7 +592,7 @@ public function visaoReciboFuncionario(Request $request)
       ->get();
     $data = array();
     foreach ($notas as $nota) {
-      $dadosLote = $nota->lote->valesDisponiveisContabilidade();
+      $dadosLote = isset($nota->lote) ? $nota->lote->valesDisponiveisContabilidade() : [];
       $a = [
         'id_nota' => $nota->id,
         'id_lote' => $nota->lote->id,
@@ -953,69 +950,70 @@ public function visaoReciboFuncionario(Request $request)
     return response()->json(['cnpj' => $recibo->fornecedor->cpf_cnpj, 'vales' => $vales_retorno, 'recibo' => $recibo]);
   }
 
-  public function emitirNotaDebitoFuncionarios(Request $request){
-    try{
+  public function emitirNotaDebitoFuncionarios(Request $request)
+  {
+    try {
       $data_referente = $request->data_referente;
-      $data_referente_temporaria = Carbon::createFromFormat("Y-m-d",$data_referente)->endOfMonth()->format('Y-m-d');
+      $data_referente_temporaria = Carbon::createFromFormat("Y-m-d", $data_referente)->endOfMonth()->format('Y-m-d');
       $id_coligada = $request->id_coligada;
       $num_nota = $request->num_nota ?? 1;
       $mes_ref = Carbon::now()->subMonthNoOverflow(1)->format('Y-m-01');
 
       $now = Carbon::now()->format('Y-m-d H:i:s');
-      $min = Carbon::createFromFormat("Y-m-d",Carbon::now()->format('Y-m-25'));
-      $max = Carbon::createFromFormat("Y-m-d",Carbon::now()->format('Y-m-31'));
+      $min = Carbon::createFromFormat("Y-m-d", Carbon::now()->format('Y-m-25'));
+      $max = Carbon::createFromFormat("Y-m-d", Carbon::now()->format('Y-m-31'));
 
-      $cpMin = Carbon::createFromFormat("Y-m-d",$data_referente)->subMonthNoOverflow()->format('Y-m-25');
-      $cpMax = Carbon::createFromFormat("Y-m-d",$data_referente)->format('Y-m-25 23:59:59');
+      $cpMin = Carbon::createFromFormat("Y-m-d", $data_referente)->subMonthNoOverflow()->format('Y-m-25');
+      $cpMax = Carbon::createFromFormat("Y-m-d", $data_referente)->format('Y-m-25 23:59:59');
 
-      $cpRefMin = Carbon::createFromFormat("Y-m-d",Carbon::now()->format('Y-m-d'));
-      $cpRefMax = Carbon::createFromFormat("Y-m-d",$data_referente_temporaria);
+      $cpRefMin = Carbon::createFromFormat("Y-m-d", Carbon::now()->format('Y-m-d'));
+      $cpRefMax = Carbon::createFromFormat("Y-m-d", $data_referente_temporaria);
 
 
-      if($cpRefMin->lt($min)){
+      if ($cpRefMin->lt($min)) {
         // return response()->json(["msg"=>"A data inicial não pode ser inferior ao dia 25 do mês anterior"],500);
       }
-      if($cpRefMax->gt($max)){
+      if ($cpRefMax->gt($max)) {
         // return response()->json(["msg"=>"A data limite não pode ser superior ao dia 25 do mês corrente"],500);
       }
 
-      if($num_nota < 5){
-        $rows = ReciboFornecedorFuncionario::where('valor_gerado','>','0')
-        // ->where('id',173)
-        ->where('id_coligada',$id_coligada)
-        ->whereNull('id_nota_debito_funcionario')
-        ->whereBetween('created_at',[$cpMin,$cpMax])
-        ->get();
+      if ($num_nota < 5) {
+        $rows = ReciboFornecedorFuncionario::where('valor_gerado', '>', '0')
+          // ->where('id',173)
+          ->where('id_coligada', $id_coligada)
+          ->whereNull('id_nota_debito_funcionario')
+          ->whereBetween('created_at', [$cpMin, $cpMax])
+          ->get();
         // dd($cpMin, $cpMax, $rows,$id_coligada);
         $sumNotas = 0;
         $sumQtds = 0;
         $sumCustos = 0;
         $totalCustoRecibo = [];
         $numsRecibos = '';
-        if(count($rows)>0){
-          foreach($rows as $row){
+        if (count($rows) > 0) {
+          foreach ($rows as $row) {
             // $custo = $listaCustos->where('cnpj_cliente',$row->fornecedor->cpf_cnpj)->first();
             $custo = $row->valoresImportacaoRecibo;
-            if($custo->custo>=0){
+            if ($custo->custo >= 0) {
               $delta = (float)$custo->preco_venda - (float)$custo->custo;
-              $sumCustos -= (int)$row->qtd_validados*$delta;
-              $totalCustoRecibo[$row->id] = ((int)$row->qtd_validados)*$delta;
+              $sumCustos -= (int)$row->qtd_validados * $delta;
+              $totalCustoRecibo[$row->id] = ((int)$row->qtd_validados) * $delta;
             }
             $sumNotas += (float)$row->valor_gerado;
             $sumQtds += (int)$row->qtd_validados;
-            $numsRecibos .= $row->id.',';
+            $numsRecibos .= $row->id . ',';
           }
-          $nt = NotaDebitoFuncionarios::where('num_nota_mes',$num_nota)->where('id_coligada',$id_coligada)->where('mes_ref',$mes_ref)->get();
-          if($nt->count()>0){
-            return response()->json(["msg"=>"Já foi emitida nota de débito com este mês de referência para esta coligada"],500);
+          $nt = NotaDebitoFuncionarios::where('num_nota_mes', $num_nota)->where('id_coligada', $id_coligada)->where('mes_ref', $mes_ref)->get();
+          if ($nt->count() > 0) {
+            return response()->json(["msg" => "Já foi emitida nota de débito com este mês de referência para esta coligada"], 500);
           }
           // dd($totalCustoRecibo,$sumCustos,$sumNotas,$sumQtds);
-          $numsRecibos = substr($numsRecibos,0,-1);
+          $numsRecibos = substr($numsRecibos, 0, -1);
           $notaDebito = new NotaDebitoFuncionarios;
           $notaDebito->id_coligada = $id_coligada;
           $notaDebito->mes_ref = $mes_ref;
           $notaDebito->valor_custo = $sumCustos;
-          $notaDebito->valor_gerado = $sumNotas+$sumCustos;
+          $notaDebito->valor_gerado = $sumNotas + $sumCustos;
           $notaDebito->valor_recibos = $sumNotas;
           $notaDebito->qtd_recibos = $rows->count();
           $notaDebito->num_nota_mes = $num_nota;
@@ -1049,9 +1047,9 @@ public function visaoReciboFuncionario(Request $request)
         }else{
           return response()->json(["msg"=>"Não foram encontrados recibos disponíveis neste período, tente novamente usando outro filtro"],500);
         }
-      }else{
-        if($num_nota >= 6){
-          return response()->json(["msg"=>"Numero da nota não pode ser superior a 5"],500);
+      } else {
+        if ($num_nota >= 6) {
+          return response()->json(["msg" => "Numero da nota não pode ser superior a 5"], 500);
         }
         //Fazer funcao checagem do dia 25, em caso de FDS ou feriado, postergar próximo dia úlil #TODO
         $notas = '';
@@ -1059,16 +1057,16 @@ public function visaoReciboFuncionario(Request $request)
         $vales = ''; #não sei se precisa, mas vou deixar aqui pro caso de ser necesário
         $valor_total = 0;
         $qtd_recibos = 0;
-        $nds = NotaDebitoFuncionarios::where(['mes_ref'=>$mes_ref])->whereIn('num_nota_mes',[1,2,3,4])->whereNull('id_nota_fechamento')->get();
-        if($nds->count()==0)
-          return response()->json(["msg"=>"Mês de referência sem notas encontradas. $mes_ref"],500);
+        $nds = NotaDebitoFuncionarios::where(['mes_ref' => $mes_ref])->whereIn('num_nota_mes', [1, 2, 3, 4])->whereNull('id_nota_fechamento')->get();
+        if ($nds->count() == 0)
+          return response()->json(["msg" => "Mês de referência sem notas encontradas. $mes_ref"], 500);
         // elseif($nds->count()<4)
         //   return response()->json(["msg"=>"São necessárias 4 notas no mês antes de emitir a nota de fechamento. ".$nds->count()." encontradas"],500);
         //
-        foreach($nds as $ord=>$nd){
+        foreach ($nds as $ord => $nd) {
           $recibos .= $nd->recibos;
           $notas .= $nd->id;
-          if($ord<=3 && !empty($nds[$ord+1])){
+          if ($ord <= 3 && !empty($nds[$ord + 1])) {
             $recibos .= ',';
             $notas .= ',';
           }
@@ -1076,7 +1074,7 @@ public function visaoReciboFuncionario(Request $request)
           $qtd_recibos += (int)$nd->qtd_recibos;
         }
         $nota_fechamento = new NotaDebitoFuncionarios([
-          'data_inclusao_fechamento' =>Carbon::now(),
+          'data_inclusao_fechamento' => Carbon::now(),
           'fechamento_disponivel' => 0,
           'mes_ref' => $mes_ref,
           'valor_gerado' => $valor_total,
@@ -1085,10 +1083,10 @@ public function visaoReciboFuncionario(Request $request)
           'is_fechamento' => 1,
           'recibos' => $recibos,
           'notas' => $notas,
-          'id_user'=> auth()->user()->id
+          'id_user' => auth()->user()->id
         ]);
         $nota_fechamento->save();
-        foreach($nds as $ord=>$nd){
+        foreach ($nds as $ord => $nd) {
           $nd->id_nota_fechamento = $nota_fechamento->id;
           $nd->fechamento_disponivel = 0;
           $nd->data_inclusao_fechamento = Carbon::now();
@@ -1100,35 +1098,35 @@ public function visaoReciboFuncionario(Request $request)
 
         return response()->json($data,200);
       }
-    }catch(Exception $e){
-      return response()->json("Erro ao obter dados.. ".$e->getMessage(),500);
+    } catch (Exception $e) {
+      return response()->json("Erro ao obter dados.. " . $e->getMessage(), 500);
     }
-
   }
 
-  public function consultaTipoBaixaVales(Request $request){
+  public function consultaTipoBaixaVales(Request $request)
+  {
     $vales = $request->vales ?? [];
-    try{
-        if(sizeOf($vales)==0)
-          throw new Exception("Lista de vales vazia");
+    try {
+      if (sizeOf($vales) == 0)
+        throw new Exception("Lista de vales vazia");
 
-        $idsLote = NGasLotes::where('id_tipo_vale', 4)
-          ->where('vencimento_validacao_revenda', '>=', Carbon::now())
-          ->select('id')->get();
+      $idsLote = NGasLotes::where('id_tipo_vale', 4)
+        ->where('vencimento_validacao_revenda', '>=', Carbon::now())
+        ->select('id')->get();
 
-        $saida = [];
-        foreach ($vales as $vale) {
-          $vl = NGasValeGasFase2::where('senha_aleatoria', $vale)->whereIn('id_lote', $idsLote)->get();
-          if($vl->count() == 0 ){
-            $saida[$vale] = "Vale não encontrado em lotes funcionários ativos";
-            continue;
-          }
-          $vl = $vl->first();
-          $saida[$vale] = $vl->lote->empresa->tipo_baixa ?? 'Não encontrada tipo de baixa para esta empresa';
+      $saida = [];
+      foreach ($vales as $vale) {
+        $vl = NGasValeGasFase2::where('senha_aleatoria', $vale)->whereIn('id_lote', $idsLote)->get();
+        if ($vl->count() == 0) {
+          $saida[$vale] = "Vale não encontrado em lotes funcionários ativos";
+          continue;
         }
-        return $saida;
-    }catch(Exception $e){
-      return response()->json("Erro ao obter dados.. ".$e->getMessage(),500);
+        $vl = $vl->first();
+        $saida[$vale] = $vl->lote->empresa->tipo_baixa ?? 'Não encontrada tipo de baixa para esta empresa';
+      }
+      return $saida;
+    } catch (Exception $e) {
+      return response()->json("Erro ao obter dados.. " . $e->getMessage(), 500);
     }
   }
 
@@ -1154,37 +1152,37 @@ public function visaoReciboFuncionario(Request $request)
     $total_creditoColig = [];
 
     $idsLote = NGasLotes::where('id_tipo_vale', 4)
-    ->where('vencimento_validacao_revenda', '>=', Carbon::now())
-    // ->where('id_empresa',$id_coligada)
-    // ->where('id_filial',$id_filial)
-    ->select('id')->get();
+      ->where('vencimento_validacao_revenda', '>=', Carbon::now())
+      // ->where('id_empresa',$id_coligada)
+      // ->where('id_filial',$id_filial)
+      ->select('id')->get();
 
     $forn = NGasFornecedores::find($id_fornecedor);
     $valor_un = 0;
     #Obter Valor unitário para este fornecedor + mes_referencia
-    try{
+    try {
       $cargas_ativas = ImportacaoCarga::select('id')->where('status', 1)->get();
 
-      $vals = ImportacaoValores::where('mes_ano','>=',$start_now)
-      ->whereIn('id_carga',$cargas_ativas)
-      ->where('mes_ano','<=',$end_now)
-      ->where('cnpj_cliente',$forn->cpf_cnpj)
-      ->get();
-      if($vals->count()==0)
-        return response()->json(['msg'=>"Data de referência não encontrada para este fornecedor"],500);
+      $vals = ImportacaoValores::where('mes_ano', '>=', $start_now)
+        ->whereIn('id_carga', $cargas_ativas)
+        ->where('mes_ano', '<=', $end_now)
+        ->where('cnpj_cliente', $forn->cpf_cnpj)
+        ->get();
+      if ($vals->count() == 0)
+        return response()->json(['msg' => "Data de referência não encontrada para este fornecedor"], 500);
 
       $val = $vals->last();
-      if($val->carga->status == 0)
-        return response()->json(['msg'=>"A carga desta data de referência está inativa"],500);
+      if ($val->carga->status == 0)
+        return response()->json(['msg' => "A carga desta data de referência está inativa"], 500);
 
       $valor_un = (float)$val->taxa_entrega + (float)$val->preco_venda;
-    }catch(\Exception $e){
-      return response()->json(['msg'=>"Não foi possível obter o valor ".$e->getMessage()]);
+    } catch (\Exception $e) {
+      return response()->json(['msg' => "Não foi possível obter o valor " . $e->getMessage()]);
     }
     $vlsColig = [];
     foreach ($vales as $vale) {
       $vl = NGasValeGasFase2::where('senha_aleatoria', $vale)->whereIn('id_lote', $idsLote)
-                              ->whereNull('id_recibo_credito_pagamento')->get();
+        ->whereNull('id_recibo_credito_pagamento')->get();
       if ($vl->count() == 0) {
         $vales_retorno['invalidos'][$vale] = [0, "Vale não encontrado em lotes ativos"];
         $invalidos[] = $vale;
@@ -1200,23 +1198,22 @@ public function visaoReciboFuncionario(Request $request)
 
           $validos[] = $vale;
           $validosColig[$vl->lote->empresa->id][] = $vale;
-          if(empty($total_creditoColig[$vl->lote->empresa->id])){
+          if (empty($total_creditoColig[$vl->lote->empresa->id])) {
             $total_creditoColig[$vl->lote->empresa->id] = $valor_un;
-          }else{
+          } else {
             $total_creditoColig[$vl->lote->empresa->id] += $valor_un;
           }
         } else {
           $vales_retorno['invalidos'][$vale] = [0, "Vale já utilizado"];
           $invalidos[] = $vale;
           $invalidosColig[$vl->lote->empresa->id][] = $vale;
-
         }
       }
     }
     $recibosOut = [];
-    if(sizeOf($vlsColig)>0){
-      foreach($vlsColig as $coligada=>$vales){
-        if(empty($invalidosColig[$coligada])){
+    if (sizeOf($vlsColig) > 0) {
+      foreach ($vlsColig as $coligada => $vales) {
+        if (empty($invalidosColig[$coligada])) {
           $invalidosColig[$coligada] = [];
         }
         $recibo = new ReciboFornecedorFuncionario();
@@ -1232,9 +1229,9 @@ public function visaoReciboFuncionario(Request $request)
         $recibo->id_importacao_valores = $val->id;
         $recibo->save();
         $recibosOut[$coligada][] = $recibo;
-        foreach($vales as $vale){
+        foreach ($vales as $vale) {
           $vl = NGasValeGasFase2::where('senha_aleatoria', $vale)->whereIn('id_lote', $idsLote)->get();
-          if($vl->count()>0){
+          if ($vl->count() > 0) {
             $vl = $vl->last();
             $vl->id_recibo_credito_pagamento = $recibo->id;
             $vl->save();
@@ -1259,9 +1256,9 @@ public function visaoReciboFuncionario(Request $request)
       Log::info($recibo->filial);
       $cnpj_filial = $recibo->filial->cnpj;
       $data = [];
-      foreach($recibosOut as $colig=>$recs){
+      foreach ($recibosOut as $colig => $recs) {
         $dt = [];
-        foreach($recs as $ctr=>$rec){
+        foreach ($recs as $ctr => $rec) {
           $dt['rec'] = $rec;
           $dt['cnpj'] = $rec->fornecedor->cpf_cnpj;
           $dt['vales'] = $vales_retorno[$colig];
@@ -1273,11 +1270,11 @@ public function visaoReciboFuncionario(Request $request)
           $dt['id_filial'] = $rec->filial->id;
         }
         $dt['invalidos'] = $vales_retorno['invalidos'] ?? '';
-        array_push($data,$dt);
+        array_push($data, $dt);
       }
-        // array_push($data,$dt);
+      // array_push($data,$dt);
 
-    }else{
+    } else {
       $data['invalidos'] = $vales_retorno['invalidos'];
     }
 
@@ -1539,7 +1536,7 @@ public function visaoReciboFuncionario(Request $request)
     $obj = $lote->exportarCsvGrafica();
     $saida = "codigo;vencimento;valor;numero_do_vale;numero_lote;nome_lote\r\n";
     foreach ($obj as $ob) {
-      $saida .= $ob['cod_seq'] . ";" . explode(" ", $venc)[0] . ";" . $valor_un . ";" . $ob['senha_aleatoria'] .";".$lote->id.";".$lote->nome_lote. "\r\n";
+      $saida .= $ob['cod_seq'] . ";" . explode(" ", $venc)[0] . ";" . $valor_un . ";" . $ob['senha_aleatoria'] . ";" . $lote->id . ";" . $lote->nome_lote . "\r\n";
     }
     return response()->attachment($saida);
   }
@@ -1554,13 +1551,13 @@ public function visaoReciboFuncionario(Request $request)
     if (sizeOf($obj) < 100000) {
       foreach ($obj as $ob) {
         // dd($ob);
-        $saida .= $ob['cod_seq'] . ";" . explode(" ", $dt_venc)[0] . ";" . $valor_un . ";" . $ob['senha_aleatoria'] . ";".$lote->id.";".$lote->nome_lote."\r\n";
+        $saida .= $ob['cod_seq'] . ";" . explode(" ", $dt_venc)[0] . ";" . $valor_un . ";" . $ob['senha_aleatoria'] . ";" . $lote->id . ";" . $lote->nome_lote . "\r\n";
       }
     } else {
       $i = 0;
       foreach ($obj as $ob) {
         $i++;
-        $saida .= $ob['cod_seq'] . ";" . explode(" ", $dt_venc)[0] . ";" . $valor_un . ";" . $ob['senha_aleatoria'] . ";".$lote->id.";".$lote->nome_lote."\r\n";
+        $saida .= $ob['cod_seq'] . ";" . explode(" ", $dt_venc)[0] . ";" . $valor_un . ";" . $ob['senha_aleatoria'] . ";" . $lote->id . ";" . $lote->nome_lote . "\r\n";
         if ($i == 1000) break;
       }
     }
@@ -1662,7 +1659,7 @@ public function visaoReciboFuncionario(Request $request)
     if (!empty($id_recibo)) {
       $qv->where('id_recibo_credito_pagamento', $id_recibo);
     }
-    $qv = $qv->with(['fornecedor','fornecedorRecibo'])->get();
+    $qv = $qv->with(['fornecedor', 'fornecedorRecibo'])->get();
 
     if ($qv->count() == 0) {
       return response()->json([], 200);
@@ -1836,52 +1833,51 @@ public function visaoReciboFuncionario(Request $request)
   }
   public function atualizarNotaFiscal($id, Request $request)
   {
-      $request->validate([
-          'nf' => 'required|string|max:255',
-          'tipo' => 'required|string|in:funcionario,social,coligado',
-      ], [
-        'nf.required' => 'O campo NF é obrigatório.',
-        'nf.string' => 'O campo NF deve ser uma string.',
-        'nf.max' => 'O campo NF deve ter no máximo 255 caracteres.',
-        'tipo.required' => 'O campo tipo é obrigatório.',
-        'tipo.string' => 'O campo tipo deve ser uma string.',
-        'tipo.in' => 'O campo tipo deve ser um dos seguintes valores: funcionario, social, coligado.',
-      ]);
+    $request->validate([
+      'nf' => 'required|string|max:255',
+      'tipo' => 'required|string|in:funcionario,social,coligado',
+    ], [
+      'nf.required' => 'O campo NF é obrigatório.',
+      'nf.string' => 'O campo NF deve ser uma string.',
+      'nf.max' => 'O campo NF deve ter no máximo 255 caracteres.',
+      'tipo.required' => 'O campo tipo é obrigatório.',
+      'tipo.string' => 'O campo tipo deve ser uma string.',
+      'tipo.in' => 'O campo tipo deve ser um dos seguintes valores: funcionario, social, coligado.',
+    ]);
 
-      $tipo = $request->tipo;
+    $tipo = $request->tipo;
 
-      $log = new LogsRecibo();
+    $log = new LogsRecibo();
 
-      switch ($tipo) {
-        case 'funcionario':
-          $notaFiscal = ReciboFornecedorFuncionario::whereId($id)->first();
-          $log->recibo_fornecedor_funcionarios_id = $notaFiscal->id;
-          break;
-        case 'social':
-          $notaFiscal = ReciboFornecedorSocial::whereId($id)->first();
-          $log->recibo_fornecedor_social_id = $notaFiscal->id;
-          break;
-        case 'coligado':
-          $notaFiscal = ReciboFornecedor::whereId($id)->first();
-          $log->recibo_fornecedor_valegas_id = $notaFiscal->id;
-          break;
-      }
+    switch ($tipo) {
+      case 'funcionario':
+        $notaFiscal = ReciboFornecedorFuncionario::whereId($id)->first();
+        $log->recibo_fornecedor_funcionarios_id = $notaFiscal->id;
+        break;
+      case 'social':
+        $notaFiscal = ReciboFornecedorSocial::whereId($id)->first();
+        $log->recibo_fornecedor_social_id = $notaFiscal->id;
+        break;
+      case 'coligado':
+        $notaFiscal = ReciboFornecedor::whereId($id)->first();
+        $log->recibo_fornecedor_valegas_id = $notaFiscal->id;
+        break;
+    }
 
-      if (!$notaFiscal)
-        return response()->json(['error' => 'Nota Fiscal não encontrada'], 404);
+    if (!$notaFiscal)
+      return response()->json(['error' => 'Nota Fiscal não encontrada'], 404);
 
-      $log->coluna = 'nf';
-      $log->antigo = $notaFiscal->nf;
-      $log->novo = $request->nf;
-      $log->ip = request()->ip();
-      $log->user_id = auth()->id();
+    $log->coluna = 'nf';
+    $log->antigo = $notaFiscal->nf;
+    $log->novo = $request->nf;
+    $log->ip = request()->ip();
+    $log->user_id = auth()->id();
 
-      $notaFiscal->update($request->all());
+    $notaFiscal->update($request->all());
 
-      $log->save();
+    $log->save();
 
-      return response()->json($notaFiscal);
-
+    return response()->json($notaFiscal);
   }
 
 
@@ -1993,4 +1989,21 @@ public function visaoReciboFuncionario(Request $request)
 
     return response()->json($notaFiscal->nf);
   }
+
+  public function validacaoCargaImportacao()
+  {
+    $mesAnoAtual = date('Y-m-') . '01';
+
+    $importacao = DB::table('importacao_cargas')
+    ->where('mes_ano', $mesAnoAtual)
+    ->where('status', 1)
+    ->exists();
+
+    if(!$importacao) {
+      return response()->json(false);
+    }
+
+    return response()->json(true);
+  }
+
 }
