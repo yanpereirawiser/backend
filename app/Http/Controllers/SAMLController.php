@@ -84,7 +84,7 @@ class SAMLController extends Controller
 
   private function validarGrupoAtualUsuario($user,$userData){
     $perfil_acesso = $userData;
-    $perfil = Perfil::whereIn('id_grupo_sso', $perfil_acesso)->orderBy('id','desc')->get();
+    $perfil = Perfil::whereIn('id_grupo_sso', $perfil_acesso)->orderBy('id','asc')->get();
     if ($perfil->count() == 0) {
         \Log::error('Perfil de acesso não encontrado', ['perfil_acesso' => $perfil_acesso]);
         throw new Exception('Perfil de acesso não encontrado. Contate o suporte informando seu e-mail para mais informações');
