@@ -53,7 +53,6 @@ class CargaImport implements ToModel, WithHeadingRow, WithEvents, WithChunkReadi
     }
     public function model(array $row)
     {
-
         if(sizeOf($row)<2){
             $this->acomp->status = 0;
             $this->acomp->save();
@@ -87,20 +86,20 @@ class CargaImport implements ToModel, WithHeadingRow, WithEvents, WithChunkReadi
                 $idFilial = $filial->id;
             }
             $obj =  [
-                'mes_ano' => !empty($row['mes_de_vigencia']) ? Date::excelToDateTimeObject(intval($row['mes_de_vigencia']))->format('Y-m-d') : '',
+                'mes_ano' => !empty($row['mes_vigencia']) ? Date::excelToDateTimeObject(intval($row['mes_vigencia']))->format('Y-m-d') : '',
                 'data_inicial'=>!empty($row['data_inicial']) ? Date::excelToDateTimeObject(intval($row['data_inicial']))->format('Y-m-d') : '',
                 'empresa'=>$row['empresa'],
                 'filial'=>$row['filial'],
                 'uf'=>$row['uf'],
                 'municipio'=>$row['municipio'],
-                'cnpj_cliente'=>$row['cnpj_cliente'],
+                'cnpj_cliente'=> $row['cnpj'],
                 'revendedor'=>$row['revendedor'],
                 'endereco'=>$row['endereco'],
                 'id_carga'=>$this->idCarga,
-                'preco_venda'=>$row['preco_de_venda'],
+                'preco_venda'=>$row['preco_venda'],
                 'custo'=>$row['custo'],
-                'taxa_entrega'=>$row['taxa_de_entrega'],
-                'codigo_ebs' => $row['codigo_ebs'],
+                'taxa_entrega'=>$row['taxa_entrega'],
+                'codigo_ebs' => $row['codigo_erp'],
                 'id_filial' => $idFilial,
                 'codigo_filial'=>$row['codigo_filial'],
             ];
