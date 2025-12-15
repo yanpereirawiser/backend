@@ -101,6 +101,8 @@ Route::middleware(['auth:api', 'cors'])->prefix('v1')->group(function () {
   Route::get('/getNfById/{id}', 'NGasController@getNfById');
 
   Route::post('/novaCarga','NGasController@novaCarga');
+  Route::post('/validacaoCarga','NGasController@validacaoCarga');
+  Route::post('/downloadLayout','NGasController@downloadZipLayout');
   Route::post('/editarPerfil', 'NGasController@editarPerfil');
   Route::post('/novoLote', 'NGasController@novoLote');
   Route::post('/novaNotaDebito', 'NGasController@novaNotaDebito');

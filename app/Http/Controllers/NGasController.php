@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\AcompanhamentoImportacao;
 use App\ImportacaoCarga;
+use ZipArchive;
 
 set_time_limit(0);
 ini_set('memory_limit', '2048M');
@@ -143,26 +144,23 @@ class NGasController extends Controller
 
       $id = Carbon::now()->timestamp;
       session(['import' => $id]);
-      ImportacaoCarga::where('mes_ano', $mes_ref)->update(['status' => 0]);
-      $carga = new ImportacaoCarga();
-      $carga->mes_ano = $mes_ref;
-      $carga->status = 1;
-      $carga->save();
-      $acomp = AcompanhamentoImportacao::create(['id_carga' => $carga->id, 'status' => 1]);
-      $file = $request->file('file');
-      $fileTmp = $request->file('file')->store('temp');
-      if (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN') {
-        $path = storage_path('app') . '\\' . str_replace("/", "\\", $fileTmp);
-      } else {
-        $path = storage_path('app') . '/' . str_replace("\\", "/", $fileTmp);
-      }
 
-      $acomp->arquivo = $path . '/' . $file->path();
-      $acomp->status = 1;
-      $acomp->start = Carbon::now();
-      $acomp->id_carga = $carga->id;
-      $acomp->save();
+      //muda status da carga referente ao mes para inativo
+      ImportacaoCarga::atualizaStatusCargaMes($mes_ref);
+
+      // cria nova carga ativa do mes
+      $carga = ImportacaoCarga::novaCargaMes($mes_ref);
+
+      //cria acompanhamento e salva arquivo temporario
+      [$acomp, $path] = AcompanhamentoImportacao::criaAcompanhamentoImportacao($request, $carga);
+
       $idAcomp = $acomp->id;
+      new CargaImportacaoJob(
+        $path,
+        $acomp,
+        $carga->id,
+        $idAcomp
+      );
 
       dispatch(new CargaImportacaoJob(
         $path,
@@ -173,8 +171,56 @@ class NGasController extends Controller
 
       return response()->json('Dados importados com sucesso', 200);
     } catch (\Exception $e) {
+      return response()->json([$e->getMessage(), $e->getLine(), $e->getFile()]);
       return response()->json(['msg' => $e->getMessage()], 500);
     }
+  }
+
+  public function validacaoCarga(Request $request)
+  {
+    try {
+      $validaCarga = new ImportacaoCarga();
+      $validaCarga = $validaCarga->validacaoCarga(
+        $request->file('file')
+      );
+
+      return response()->json([
+        'error' => false,
+        'data' => $validaCarga
+      ]);
+    } catch (\Exception $e) {
+      throw new Exception($e->getMessage());
+    }
+  }
+
+  public function downloadZipLayout()
+  {
+    $arquivosParaZipar = [
+      public_path('layout-arquivos/layout.xlsx'),
+      public_path('layout-arquivos/orientacoes_campos_excel.pdf'),
+    ];
+
+    $zipName = 'modelo_' . time() . '.zip';
+    $zipPath = storage_path('app/' . $zipName);
+
+    $zip = new \ZipArchive;
+
+    if ($zip->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) === TRUE) {
+
+      foreach ($arquivosParaZipar as $arquivo) {
+
+        if (file_exists($arquivo)) {
+          // Adiciona com o nome limpo dentro do ZIP
+          $zip->addFile($arquivo, basename($arquivo));
+        }
+      }
+
+      $zip->close();
+
+      return response()->download($zipPath)->deleteFileAfterSend(true);
+    }
+
+    return response()->json(['error' => 'Erro ao criar ZIP'], 500);
   }
 
 
@@ -1567,15 +1613,14 @@ class NGasController extends Controller
     $mesAnoAtual = date('Y-m-') . '01';
 
     $importacao = DB::table('importacao_cargas')
-    ->where('mes_ano', $mesAnoAtual)
-    ->where('status', 1)
-    ->exists();
+      ->where('mes_ano', $mesAnoAtual)
+      ->where('status', 1)
+      ->exists();
 
-    if(!$importacao) {
+    if (!$importacao) {
       return response()->json(false);
     }
 
     return response()->json(true);
   }
-
 }
