@@ -196,7 +196,7 @@ class NGasController extends Controller
   public function downloadZipLayout()
   {
     $arquivosParaZipar = [
-      public_path('layout-arquivos/layout.xlsx'),
+      public_path('layout-arquivos/modelo.xlsx'),
       public_path('layout-arquivos/orientacoes_campos_excel.pdf'),
     ];
 
@@ -210,7 +210,6 @@ class NGasController extends Controller
       foreach ($arquivosParaZipar as $arquivo) {
 
         if (file_exists($arquivo)) {
-          // Adiciona com o nome limpo dentro do ZIP
           $zip->addFile($arquivo, basename($arquivo));
         }
       }
