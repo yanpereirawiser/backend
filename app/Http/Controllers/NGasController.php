@@ -417,7 +417,7 @@ class NGasController extends Controller
                 'fornecedor' => $recibo->fornecedor->nome ?? '',
                 'recibo_nf' => $recibo->nf,
                 'fornecedorCnpj' => $recibo->fornecedor->cpf_cnpj ?? '',
-                'filial' => $recibo->filial->cidade,
+                'filial' => $recibo->filial->cidade ?? '',
                 'valor_recibo' => ((float)$l->valor_un * (float)$lt->qtdVales),
                 'lancado_ebs' => $recibo->ebs_valido,
                 'qtd_validados' => $recibo->qtd_validados,
@@ -1589,7 +1589,7 @@ class NGasController extends Controller
   }
 
 
-  public function getNfById($id, Request $request)
+  public function getById($id, Request $request)
   {
     $tipo = $request->tipo;
     switch ($tipo) {
@@ -1604,7 +1604,7 @@ class NGasController extends Controller
         break;
     }
 
-    return response()->json($notaFiscal->nf);
+    return response()->json($notaFiscal);
   }
 
   public function validacaoCargaImportacao()
