@@ -166,6 +166,7 @@ return [
         Maatwebsite\Excel\ExcelServiceProvider::class,
         'Collective\Remote\RemoteServiceProvider',
         Slides\Saml2\ServiceProvider::class,
+        Sentry\Laravel\ServiceProvider::class,
 
     ],
 
@@ -221,6 +222,7 @@ return [
         'SSH' => 'Collective\Remote\RemoteFacade',
         'Excel' => Maatwebsite\Excel\Facades\Excel::class,
         'Saml2' => Slides\Saml2\Facades\Auth::class,
+        'Sentry' => Sentry\Laravel\Facade::class,
     ],
 
 ];
