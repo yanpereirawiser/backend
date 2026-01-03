@@ -4,10 +4,10 @@ pipelines:
   branches:
     develop: # Trigger na branch develop
       - step:
-          name: Sync and Deploy to Production (Docker)
+          name: Sync and Deploy NgasBackend
           deployment: Development
           script:
-            # 1. Sincroniza os arquivos com o servidor (exceto pastas desnecessárias)
+            - apt-get update && apt-get install -y rsync openssh-client
             - rsync -avz --delete --exclude='.git/' --exclude='node_modules/' --exclude='storage/' ./ wiser@194.163.175.62:/var/www/ngas_backend_dev/
             
             # 2. Executa os comandos de Docker e Laravel dentro do servidor
