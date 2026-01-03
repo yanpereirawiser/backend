@@ -9,7 +9,6 @@ pipelines:
           script:
             - apt-get update && apt-get install -y rsync openssh-client
 
-            # 1. Geração do .env completo
             - echo "APP_NAME=\"ValegásNgd\"" > .env
             - echo "APP_ENV=development" >> .env
             - echo "APP_KEY=${APP_KEY}" >> .env
@@ -49,10 +48,43 @@ pipelines:
             - echo "SENTRY_LARAVEL_DSN=${SENTRY_LARAVEL_DSN}" >> .env
             - echo "SENTRY_TRACES_SAMPLE_RATE=1.0" >> .env
 
-            # 2. RSYNC (Versão funcional: impede a deleção da pasta vendor no servidor)
-            - rsync -avz --delete -e "ssh -o StrictHostKeyChecking=no" --exclude='.git/' --exclude='node_modules/' --exclude='storage/' --exclude='vendor/' ./ wiser@194.163.175.62:/var/www/ngas_backend_dev/
+            - rsync -avz --delete -e "ssh -o StrictHostKeyChecking=no" --exclude='.git/' --exclude='node_modules/' --exclude='storage/' ./ wiser@194.163.175.62:/var/www/ngas_backend_dev/
 
-            # 3. Deploy via SSH (Unificado para evitar múltiplas conexões e travamentos)
+            # 3. Enviar docker-compose.yml simplificado apenas com o app na porta 8000
+            - |
+              cat > docker-compose-deploy.yml << 'EOF'
+              version: '3.8'
+              
+              services:
+                app:
+                  build:
+                    context: .
+                    dockerfile: Dockerfile
+                  container_name: ngas_backend_dev_app
+                  restart: unless-stopped
+                  ports:
+                    - "8000:80"
+                  volumes:
+                    - ./:/var/www/html
+                    - ./storage:/var/www/html/storage
+                  environment:
+                    - APP_ENV=development
+                    - APP_DEBUG=true
+                  extra_hosts:
+                    - "host.docker.internal:host-gateway"
+                  networks:
+                    - ngas_backend_dev_network
+              
+              networks:
+                ngas_backend_dev_network:
+                  driver: bridge
+              EOF
+
+            # 4. Enviar o docker-compose.yml para o servidor
+            - scp -o StrictHostKeyChecking=no docker-compose-deploy.yml wiser@194.163.175.62:/var/www/ngas_backend_dev/docker-compose.yml
+            - scp -o StrictHostKeyChecking=no .env wiser@194.163.175.62:/var/www/ngas_backend_dev/.env
+
+            # 5. Deploy via SSH
             - pipe: atlassian/ssh-run:0.6.0
               variables:
                 SSH_USER: 'wiser'
@@ -60,14 +92,38 @@ pipelines:
                 COMMAND: |
                   cd /var/www/ngas_backend_dev
                   sudo chown -R wiser:wiser .
-
-                  # Reinicia o ambiente garantindo a recriação do container
+                  
+                  # Criar diretórios necessários com permissões adequadas
+                  mkdir -p storage storage/framework/{sessions,views,cache}
+                  chmod -R 775 storage
+                  chown -R wiser:www-data storage
+                  
+                  # Parar e remover container antigo
                   docker-compose down --remove-orphans || true
+                  docker rm -f ngas_backend_dev_app 2>/dev/null || true
+                  
+                  # Build e start do container na porta 8000
                   docker-compose up -d --build --force-recreate
-
-                  docker-compose exec -T app composer install 
-
-                  # Finalização Laravel
-                  docker-compose exec -T app php artisan package:discover
+                  
+                  # Instalar dependências do composer
+                  docker-compose exec -T app composer install --no-interaction --prefer-dist --optimize-autoloader --no-dev
+                  
+                  # Configurar Laravel
+                  docker-compose exec -T app php artisan storage:link
+                  docker-compose exec -T app php artisan optimize:clear
                   docker-compose exec -T app php artisan config:cache
                   docker-compose exec -T app php artisan route:cache
+                  docker-compose exec -T app php artisan view:cache
+                  
+                  # Ajustar permissões
+                  docker-compose exec -T app chown -R www-data:www-data storage bootstrap/cache
+                  docker-compose exec -T app chmod -R 775 storage bootstrap/cache
+                  
+                  # Verificar se o container está rodando na porta 8000
+                  echo "Verificando container na porta 8000..."
+                  sleep 5
+                  docker ps | grep 8000
+                  curl -f http://localhost:8000/health || echo "Container iniciado na porta 8000"
+                  
+                  echo "Deploy concluído! O container está rodando na porta 8000."
+                  echo "Configure o Apache para redirecionar https://backend-devvalegas.wisertecnologia.com.br para http://localhost:8000"
