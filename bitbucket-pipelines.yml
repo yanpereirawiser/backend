@@ -9,9 +9,9 @@ pipelines:
           script:
             - apt-get update && apt-get install -y rsync openssh-client
 
-            - echo "APP_NAME=\"ValegásNgd\"" > .env
+            - echo 'APP_NAME="ValegásNgd"' > .env
             - echo "APP_ENV=development" >> .env
-            - echo "APP_KEY=${APP_KEY}" >> .env
+            - echo 'APP_KEY=${APP_KEY}' >> .env
             - echo "APP_DEBUG=true" >> .env
             - echo "APP_URL=\"https://backend-devvalegas.wisertecnologia.com.br\"" >> .env
             - echo "LOG_CHANNEL=stack" >> .env
@@ -49,8 +49,8 @@ pipelines:
             - echo "NGAS_INTEGRACOES_VERIFY_SSL=false" >> .env
             - echo "NGAS_INTEGRACOES_CLOCK_SKEW=60" >> .env
             - echo "NGAS_INTEGRACOES_CACHE_KEY=sap_api_access_token" >> .env
-            - echo "SENTRY_LARAVEL_DSN=${SENTRY_LARAVEL_DSN}" >> .env
-            - echo "SENTRY_TRACES_SAMPLE_RATE=1" >> .env
+            - echo 'SENTRY_LARAVEL_DSN=${SENTRY_LARAVEL_DSN}' >> .env
+            - echo 'SENTRY_TRACES_SAMPLE_RATE=1.0' >> .env
 
             - rsync -avz --delete -e "ssh -o StrictHostKeyChecking=no" --exclude='.git/' --exclude='node_modules/' --exclude='storage/' ./ wiser@194.163.175.62:/var/www/ngas_backend_dev/
 
