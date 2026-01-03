@@ -50,7 +50,12 @@ pipelines:
             - echo "SENTRY_TRACES_SAMPLE_RATE=1.0" >> .env
 
             # 2. Sincronização dos arquivos para o servidor
-            - rsync -avz --delete -e "ssh -o StrictHostKeyChecking=no" --exclude='.git/' --exclude='node_modules/' --exclude='storage/' ./ wiser@194.163.175.62:/var/www/ngas_backend_dev/
+            - rsync -avz --delete -e "ssh -o StrictHostKeyChecking=no" \
+             --exclude='.git/' \
+             --exclude='node_modules/' \
+             --exclude='storage/' \
+             --exclude='vendor/' \
+             ./ wiser@194.163.175.62:/var/www/ngas_backend_dev/
 
             # 3. Execução do Deploy via SSH
             - pipe: atlassian/ssh-run:0.6.0
