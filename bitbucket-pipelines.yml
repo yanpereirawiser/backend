@@ -65,11 +65,7 @@ pipelines:
                   docker-compose down --remove-orphans || true
                   docker-compose up -d --build --force-recreate
 
-                  # Limpeza de cache para evitar o erro de ServiceProvider
-                  docker-compose exec -T app rm -f bootstrap/cache/packages.php bootstrap/cache/services.php bootstrap/cache/config.php
-
-                  # ESSENCIAL: Recria a pasta vendor que faltou na imagem image_86fd84.png
-                  docker-compose exec -T app composer install --no-interaction --prefer-dist --no-scripts
+                  docker-compose exec -T app composer install 
 
                   # Finalização Laravel
                   docker-compose exec -T app php artisan package:discover
