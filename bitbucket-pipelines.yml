@@ -60,18 +60,14 @@ pipelines:
                 COMMAND: |
                   cd /var/www/ngas_backend_dev
                   
-                  # Sobe o container reconstruindo a imagem local
                   docker-compose up -d --build
                   
-                  # Usa o nome do serviço correto (ajustado para 'app' conforme seu cenário)
-                  # Roda o composer install sem disparar scripts para evitar o erro do Sentry ServiceProvider
-                  docker-compose exec -T app composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts
+                  docker-compose exec -T app rm -f bootstrap/cache/services.php bootstrap/cache/packages.php
                   
-                  # Agora que o vendor está ok, limpa e gera os caches
+                  docker-compose exec -T app composer install --no-interaction --no-scripts
+                  
+                  docker-compose exec -T app composer dump-autoload -o
+                  
                   docker-compose exec -T app php artisan package:discover
-                  docker-compose exec -T app php artisan config:clear
                   docker-compose exec -T app php artisan config:cache
                   docker-compose exec -T app php artisan route:cache
-                  
-                  # Limpeza de imagens antigas para economizar espaço
-                  docker image prune -f
