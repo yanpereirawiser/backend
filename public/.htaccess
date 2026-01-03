@@ -1,0 +1,59 @@
+# ==============================
+# Laravel behind Apache Proxy
+# ==============================
+
+# Desabilitar listagem de diretórios
+Options -Indexes -MultiViews
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # ------------------------------------------------
+    # NÃO forçar HTTPS aqui
+    # HTTPS já é tratado pelo Apache (proxy)
+    # ------------------------------------------------
+
+    # ------------------------------------------------
+    # Authorization header (obrigatório para API)
+    # ------------------------------------------------
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # ------------------------------------------------
+    # Remover barra final (exceto diretórios reais)
+    # ------------------------------------------------
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_URI} (.+)/$
+    RewriteRule ^ %1 [L,R=301]
+
+    # ------------------------------------------------
+    # Front Controller Laravel
+    # ------------------------------------------------
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [L]
+</IfModule>
+
+# ==============================
+# Headers de segurança
+# ==============================
+<IfModule mod_headers.c>
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-XSS-Protection "1; mode=block"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+
+    # NÃO defina HSTS aqui se estiver atrás de proxy
+    # HSTS deve ser no Apache SSL
+</IfModule>
+
+# ==============================
+# Proteger arquivos sensíveis
+# ==============================
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+<FilesMatch "\.(env|log|sql|json|lock)$">
+    Require all denied
+</FilesMatch>
