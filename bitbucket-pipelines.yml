@@ -57,11 +57,12 @@ pipelines:
                 COMMAND: |
                   cd /var/www/ngas_backend_dev
 
+                  sudo chown -R wiser:wiser .
                   docker-compose up -d --build --force-recreate
 
                   docker-compose exec -T app rm -f bootstrap/cache/packages.php bootstrap/cache/services.php bootstrap/cache/config.php
 
-                  docker-compose exec -T app composer dump-autoload -o
+                  docker-compose exec -T app composer dump-autoload -o --no-scripts
 
                   docker-compose exec -T app php artisan package:discover
                   docker-compose exec -T app php artisan config:cache
