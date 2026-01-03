@@ -119,10 +119,16 @@ Route::middleware(['auth:api', 'cors'])->prefix('v1')->group(function () {
   Route::post('/novoReciboSocial', 'NGasController@novoReciboSocial');
   Route::get('/getDadosReciboColigada', 'NGasController@getDadosReciboColigada');
   Route::get('/getDadosReciboFuncionario', 'NGasController@getDadosReciboFuncionario');
+  Route::post('/preValidacaoValeGas', 'NGasController@preValidacaoValeGas');
+  Route::post('/validaValeSocialNg','NGasController@validaValeSocialV2');
+  Route::post('/validaValeFuncionariosNg','NGasController@validaValeFuncionarioV2');
+
+  Route::get('/permissoesMenu', 'NGasPermissoesController@permissoesMenu');
+  Route::post('/excluirReciboFuncionario', 'NGasController@excluirReciboFuncionario');
+  Route::post('/excluirReciboSocial', 'NGasController@excluirReciboSocial');
 });
 
-Route::post('/novaCarga','NGasController@novaCarga');
-Route::post('/validaValeFuncionario','NGasController@validaValeFuncionario');
+
 
 Route::middleware(['auth:api','cors'])->group(function () {
     Route::post('/msgNgas','NGasController@msgNGas');
@@ -150,7 +156,7 @@ Route::middleware(['auth:api','cors'])->group(function () {
     Route::get('/contabilidadeNotasSociais','NGasController@contabilidadeNotasSociais');
     Route::get('/visaoReciboSocial','NGasController@visaoReciboSocial');
     Route::get('/visaoReciboFuncionario','NGasController@visaoReciboFuncionario');
-    // Route::get('/lancarNotaFiscalGoverno','NGasController@lancarNotaFiscalGoverno');
+    Route::get('/getNotaFiscalGoverno','NGasController@getNotaFiscalGoverno');
 
     Route::group(['prefix' => 'relatorios'], function () {
       Route::get('/contabilidadeSocialV2','NGasRelatorioController@contabilidadeSocialV2');
@@ -189,11 +195,4 @@ Route::post('webhookWhatsapp', "WebhookController@whatsapp");
 
 Route::apiResource('companies', 'CompanyController');
 
-
-
-Route::get('/contabilidadeSaldo','NGasRelatorioController@contabilidadeSaldo');
 Route::get('/contablilidadeSocialV2','NGasRelatorioController@contablilidadeSocialV2');
-Route::get('/cobrancaSocial','NGasRelatorioController@cobrancaSocial');
-
-Route::get('/cobrancaFinanceiroFuncionarios','NGasRelatorioController@cobrancaFinanceiroFuncionarios');
-Route::get('/contabilidadeEmitidosFuncionarios','NGasRelatorioController@contabilidadeEmitidosFuncionarios');

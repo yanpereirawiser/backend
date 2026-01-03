@@ -5,11 +5,13 @@ namespace App\Http\Controllers;
 use App\AcompanhamentoImportacao;
 use App\ImportacaoCarga;
 use ZipArchive;
+use App\NGas\NgasLogsReciboFuncionarios;
 
 set_time_limit(0);
 ini_set('memory_limit', '2048M');
 
 use App\Extenso;
+use App\Http\Services\IntegracoesSapService;
 use App\ImportacaoValores;
 use App\Imports\CargaImport;
 use App\NGas\NGasFiliais;
@@ -37,6 +39,7 @@ use App\LogsRecibo;
 use App\TituloSocial;
 use App\User;
 use Exception;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -45,6 +48,13 @@ use Maatwebsite\Excel\Facades\Excel as FacadesExcel;
 
 class NGasController extends Controller
 {
+ /** @var IntegracoesSapService */
+  protected $sapService;
+
+  public function __construct(IntegracoesSapService $sapService)
+  {
+      $this->sapService = $sapService;
+  }
 
   public function visaoReciboFuncionario(Request $request)
   {
@@ -99,7 +109,7 @@ class NGasController extends Controller
     }
 
     $limit = intval($request->get('limit', 10));
-    $paginado = $notasQuery->with(['fornecedor.filial', 'coligada'])->paginate($limit);
+    $paginado = $notasQuery->orderBy('id', 'desc')->with(['fornecedor.filial', 'coligada'])->paginate($limit);
 
     $paginado->getCollection()->transform(function ($recibo) {
       $lotes = $recibo->lotes();
@@ -275,19 +285,46 @@ class NGasController extends Controller
       return response()->json(['msg' => $e->getMessage(), 'type' => "error"], 500);
     }
   }
+
+  public function getNotaFiscalGoverno (Request $request){
+    $id_nota_social = $request->id;
+    $nfs = NGasNFGov::where('id_nota_social',$id_nota_social)->get();
+    $lote = NGasLotes::select(['documento_faturamento_sap','nota_fiscal_sap'])->find($id_nota_social);
+    if($nfs->count()>0) $nfs = $nfs->last();
+    return response()->json(['nf'=>$nfs,'lote'=>$lote]);
+  }
   public function lancarNotaFiscalGoverno(Request $request)
   {
+
+
     $numero_nota = $request->numero_nota;
     $data_emissao = $request->data_emissao;
     $valor = $request->valor;
     $id_nota_social = $request->id_nota_social;
-    $nf = NGasNFGov::create([
-      'id_nota_social' => $id_nota_social,
-      'numero' => $numero_nota,
-      'data_emissao' => $data_emissao,
-      'valor' => $valor,
-      'id_user_criacao' => auth()->user()->id,
-    ]);
+
+    $nfs = NGasNFGov::where('id_nota_social',$id_nota_social)->get();
+    if($nfs->count()>0){
+      $nf = $nfs->last();
+      $nf->numero = $numero_nota;
+      $nf->data_emissao = $data_emissao;
+      $nf->valor = $valor;
+      $nf->id_user_criacao = auth()->user()->id;
+      $nf->save();
+    }else{
+      $nf = NGasNFGov::create([
+        'id_nota_social' => $id_nota_social,
+        'numero' => $numero_nota,
+        'data_emissao' => $data_emissao,
+        'valor' => $valor,
+        'id_user_criacao' => auth()->user()->id,
+      ]);
+    }
+
+    $lote = NGasLotes::find($id_nota_social);
+
+    $lote->documento_faturamento_sap = $request->documento_faturamento;
+    $lote->nota_fiscal_sap = $request->numero_nota;
+    $lote->save();
     return response()->json($nf);
   }
   public function lancarPagamentoNotaFiscalGoverno(Request $request)
@@ -421,6 +458,9 @@ class NGasController extends Controller
                 'valor_recibo' => ((float)$l->valor_un * (float)$lt->qtdVales),
                 'lancado_ebs' => $recibo->ebs_valido,
                 'qtd_validados' => $recibo->qtd_validados,
+                'data_recibo' => $recibo->created_at
+                    ? Carbon::parse($recibo->created_at)->format('d/m/Y H:i')
+                    : null,
                 'baixado' => $recibo->is_pago ? "Sim" : 'Não'
               ];
               $arr_saida[] = $ar;
@@ -737,6 +777,7 @@ class NGasController extends Controller
   {
     $vales = $request->vales ?? [];
     $id_fornecedor = $request->id_fornecedor;
+    $ordem_venda = $request->ordem_venda ?? '';
     $filial = empty($request->filial) ? 1 : $request->filial;
     $now = Carbon::now()->format('Y-m-d H:i:s');
     $vales_retorno = array();
@@ -795,7 +836,111 @@ class NGasController extends Controller
       $cnpj_filial = $recibo->filial->cnpj;
     }
 
+    $docFaturamento = $vl->lote->documento_faturamento;
+
+    //Chamar API do SAP
+    $retorno = $this->criarOrdemRemessaEntregaFutura($recibo->id,$docFaturamento,$ordem_venda);
+    Log::info("Retorno SAP Ordem Venda Social: ".json_encode($retorno));
+    if(!empty($retorno->response_sap->data->d->SalesOrder)){
+      $numero_ordem_sap = $retorno->response_sap->data->d->SalesOrder;
+      Log::info("Ordem de Venda Social criada no SAP: ".$numero_ordem_sap);
+      $recibo->numero_ordem_sap = $numero_ordem_sap;
+      $recibo->save();
+    }else{
+      Log::error("Erro ao criar Ordem de Venda Social no SAP: ".json_encode($retorno));
+    }
+
     return response()->json(['vales' => $vales_retorno, 'recibo' => $recibo, 'cnpj' => $forn->cpf_cnpj, 'cnpj_filial' => $cnpj_filial]);
+  }
+
+  private function criarOrdemRemessaEntregaFutura($idRecibo,$ordem_venda_cancelar="",$doc_referencia_futura=""){
+    return $this->sapService->criarOrdemVendaSocial(["id_recibo" => $idRecibo,"ordem_venda_cancelar"=>$ordem_venda_cancelar,"doc_referencia_futura"=>$doc_referencia_futura]);
+  }
+  public function validaValeSocialV2(Request $request)
+  {
+      $vales = $request->vales ?? [];
+      $id_fornecedor = $request->id_fornecedor;
+      $ordem_venda = $request->ordem_venda ?? '';
+      $filial = empty($request->filial) ? 1 : $request->filial;
+      $now = Carbon::now()->format('Y-m-d H:i:s');
+      $documentoFaturamentoLote = '';
+
+      $vales_retorno = [];
+      $invalidos = [];
+      $validos = [];
+      $total_credito = 0;
+
+      $recibo = new ReciboFornecedorSocial;
+      $recibo->id_filial = $filial;
+      $recibo->id_fornecedor = $id_fornecedor;
+      $recibo->save();
+
+      $lotesSociais = NGasLotes::where('id_tipo_vale', 2)
+          ->where('vencimento_validacao_revenda', '>=', Carbon::now())
+          ->select('id')->get();
+
+      foreach ($vales as $vale) {
+          // Agora o frontend deve enviar o ID do vale escolhido
+          $vl = NGasValeGasFase2::where('id', $vale['id'])
+                ->where('senha_aleatoria', $vale['senha'])
+                ->whereIn('id_lote', $lotesSociais)
+                ->whereNull('id_recibo_credito_pagamento')
+                ->first();
+
+          if (!$vl) {
+              $vales_retorno[$vale['senha']] = [0, "vale não encontrado ou já utilizado"];
+              $invalidos[] = $vale['senha'];
+              continue;
+          }
+
+          if (empty($vl->id_fornecedor_recibo)) {
+              $vl->id_fornecedor_recibo = $id_fornecedor;
+              $vl->data_fornecedor_recibo = $now;
+              $vl->id_recibo_credito_pagamento = $recibo->id;
+              $vl->save();
+
+              $vales_retorno[$vale['senha']] = [1, "OK;" . $vl->lote->valor_un];
+              $total_credito += (float)$vl->lote->valor_un;
+              $validos[] = $vale['senha'];
+
+              TituloSocial::create([
+                  'senha_aleatoria' => $vale['senha'],
+                  'id_lote' => $vl->lote->id ?? null,
+                  'id_valegas' => $vl->id,
+                  'valor' => $vl->lote->valor_un ?? null,
+                  'id_user' => auth()->user()->id,
+                  'id_fornecedor' => $id_fornecedor,
+                  'id_recibo_fornecedor' => $recibo->id
+              ]);
+              $documentoFaturamentoLote = $vl->lote->documento_faturamento_sap;
+
+          } else {
+              $vales_retorno[$vale['senha']] = [0, "Vale já utilizado"];
+              $invalidos[] = $vale['senha'];
+          }
+      }
+
+      $recibo->valor_gerado = $total_credito;
+      $recibo->validados = implode(',', $validos);
+      $recibo->qtd_validados = count($validos);
+      $recibo->invalidos = implode(',', $invalidos);
+      $recibo->qtd_invalidos = count($invalidos);
+      $recibo->save();
+
+      Log::info("Payloada Ordem Venda: ".json_encode([$recibo->id,$ordem_venda,$documentoFaturamentoLote]));
+
+      //Chamar API do SAP
+      $retorno = $this->criarOrdemRemessaEntregaFutura($recibo->id,$ordem_venda,$documentoFaturamentoLote);
+      Log::info("Retorno SAP Ordem Venda Social: ".json_encode($retorno));
+      $forn = NGasFornecedores::find($id_fornecedor);
+      $cnpj_filial = $recibo->filial->cnpj ?? '';
+
+      return response()->json([
+          'vales' => $vales_retorno,
+          'recibo' => $recibo,
+          'cnpj' => $forn->cpf_cnpj,
+          'cnpj_filial' => $cnpj_filial
+      ]);
   }
   public function validaValeColigada(Request $request)
   {
@@ -936,14 +1081,21 @@ class NGasController extends Controller
           $notaDebito->empresa->endereco  ?? '';
 
 
-          ReciboFornecedorFuncionario::where('valor_gerado', '>', '0')
-            ->whereNull('id_nota_debito_funcionario')
-            ->where('id_coligada', $id_coligada)
-            ->whereBetween('created_at', [$cpMin, $cpMax])
-            ->update(['id_nota_debito_funcionario' => $notaDebito->id, 'mes_ref_nota_debito' => $mes_ref, 'data_vinculo_nota_debito' => $now]);
-          return response()->json($notaDebito, 200);
-        } else {
-          return response()->json(["msg" => "Não foram encontrados recibos disponíveis neste período, tente novamente usando outro filtro"], 500);
+          ReciboFornecedorFuncionario::where('valor_gerado','>','0')
+          ->whereNull('id_nota_debito_funcionario')
+          ->where('id_coligada',$id_coligada)
+          ->whereBetween('created_at',[$cpMin,$cpMax])
+          ->update(['id_nota_debito_funcionario' => $notaDebito->id,'mes_ref_nota_debito'=>$mes_ref,'data_vinculo_nota_debito'=>$now]);
+
+           try{
+          $retorno = $this->sapService->criarNotaDebitoFuncionarios(["numero_nota_debito" => $notaDebito->id]);
+          Log::info("Retorno SAP Nota Débito Funcionários: ".json_encode($retorno));
+        }catch(Exception $e){
+          Log::error("Erro ao criar nota de débito no SAP", ['error' => $e->getMessage()]);
+        }
+          return response()->json($notaDebito,200);
+        }else{
+          return response()->json(["msg"=>"Não foram encontrados recibos disponíveis neste período, tente novamente usando outro filtro"],500);
         }
       } else {
         if ($num_nota >= 6) {
@@ -993,7 +1145,8 @@ class NGasController extends Controller
         $data = [
           'nota_fechamento' => $nota_fechamento
         ];
-        return response()->json($data, 200);
+
+        return response()->json($data,200);
       }
     } catch (Exception $e) {
       return response()->json("Erro ao obter dados.. " . $e->getMessage(), 500);
@@ -1176,6 +1329,195 @@ class NGasController extends Controller
     }
 
     return response()->json($data);
+  }
+
+  public function validaValeFuncionarioV2(Request $request)
+  {
+      $vales = $request->vales ?? [];
+      $id_filial = $request->id_filial;
+      $nf = $request->nf;
+      $id_fornecedor = $request->id_fornecedor;
+      $filial = empty($request->filial) ? 1 : $request->filial;
+
+      $now = Carbon::now()->subMonthNoOverflow(1)->format('Y-m-d H:i:s');
+      $start_now = Carbon::now()->subMonthNoOverflow(1)->firstOfMonth()->format('Y-m-d');
+      $end_now = Carbon::now()->subMonthNoOverflow(1)->endOfMonth()->format('Y-m-d');
+
+      $vales_retorno = [];
+      $validos = [];
+      $idsValidados = [];
+      $invalidos = [];
+      $validosColig = [];
+      $invalidosColig = [];
+      $total_credito = 0;
+      $total_creditoColig = [];
+
+      $idsLote = NGasLotes::where('id_tipo_vale', 4)
+          ->where('vencimento_validacao_revenda', '>=', Carbon::now())
+          ->pluck('id');
+
+      $forn = NGasFornecedores::find($id_fornecedor);
+      if (!$forn) {
+          return response()->json(['msg' => "Fornecedor não encontrado"], 400);
+      }
+
+      # Obter valor unitário
+      try {
+          $cargas_ativas = ImportacaoCarga::select('id')->where('status', 1)->get();
+          $vals = ImportacaoValores::whereBetween('mes_ano', [$start_now, $end_now])
+              ->whereIn('id_carga', $cargas_ativas)
+              ->where('cnpj_cliente', $forn->cpf_cnpj)
+              ->get();
+
+          if ($vals->count() == 0) {
+              return response()->json(['msg' => "Data de referência não encontrada para este fornecedor"], 500);
+          }
+
+          $val = $vals->last();
+          if ($val->carga->status == 0) {
+              return response()->json(['msg' => "A carga desta data de referência está inativa"], 500);
+          }
+
+          $valor_un = (float)$val->taxa_entrega + (float)$val->preco_venda;
+      } catch (\Exception $e) {
+          return response()->json(['msg' => "Não foi possível obter o valor: " . $e->getMessage()], 500);
+      }
+
+      $vlsColig = [];
+      foreach ($vales as $valeObj) {
+          $idVale = $valeObj['id'] ?? null;
+          $senhaAleatoria = $valeObj['senha_aleatoria'] ?? null;
+
+          if (!$idVale || !$senhaAleatoria) {
+              $vales_retorno['invalidos'][] = [$idVale, "Formato inválido de vale"];
+              continue;
+          }
+
+          $vl = NGasValeGasFase2::where('id', $idVale)
+              ->whereIn('id_lote', $idsLote)
+              ->first();
+
+          if (!$vl) {
+              $vales_retorno['invalidos'][$senhaAleatoria] = [0, "Vale não encontrado em lotes ativos"];
+              $invalidos[] = $senhaAleatoria;
+              continue;
+          }
+
+          if (empty($vl->id_recibo_credito_pagamento)) {
+              $coligadaId = $vl->lote->empresa->id;
+
+              $vlsColig[$coligadaId][] = $idVale;
+              $vl->id_fornecedor_recibo = $id_fornecedor;
+              $vl->data_fornecedor_recibo = $now;
+              $vl->save();
+
+              $vales_retorno[$coligadaId][$senhaAleatoria] = [1, "OK;" . $valor_un];
+              $total_credito += $valor_un;
+
+              $validos[] = $senhaAleatoria;
+              $idsValidados[] = $idVale;
+              $validosColig[$coligadaId][] = $senhaAleatoria;
+
+              $total_creditoColig[$coligadaId] = ($total_creditoColig[$coligadaId] ?? 0) + $valor_un;
+          } else {
+              $coligadaId = $vl->lote->empresa->id;
+              $vales_retorno['invalidos'][$senhaAleatoria] = [0, "Vale já utilizado"];
+              $invalidos[] = $senhaAleatoria;
+              $invalidosColig[$coligadaId][] = $senhaAleatoria;
+          }
+      }
+      # Gerar recibos
+      $recibosOut = [];
+      if (count($vlsColig) > 0) {
+          foreach ($vlsColig as $coligada => $valesColig) {
+              if (empty($invalidosColig[$coligada])) {
+                  $invalidosColig[$coligada] = [];
+              }
+              $recibo = new ReciboFornecedorFuncionario();
+              $recibo->id_fornecedor = $id_fornecedor;
+              $recibo->id_filial = $filial;
+              $recibo->nf = $nf;
+              $recibo->id_coligada = $coligada;
+              $recibo->valor_gerado = $total_creditoColig[$coligada];
+              $recibo->validados = implode(',', $validosColig[$coligada]);
+              $recibo->qtd_validados = count($validosColig[$coligada]);
+              $recibo->invalidos = implode(',', $invalidosColig[$coligada]);
+              $recibo->qtd_invalidos = count($invalidosColig[$coligada]);
+              $recibo->id_importacao_valores = $val->id;
+              $recibo->save();
+
+              $recibosOut[$coligada][] = $recibo;
+
+              foreach ($valesColig as $idVale) {
+                  $vl = NGasValeGasFase2::where('id', $idVale)
+                      ->whereIn('id_lote', $idsLote)
+                      ->first();
+                  if ($vl) {
+                      $vl->id_recibo_credito_pagamento = $recibo->id;
+                      $vl->save();
+                  }
+              }
+          }
+      }
+
+      # Criar títulos
+      foreach ($idsValidados as $idVale) {
+          $titulo = TituloFuncionario::where('id_valegas', $idVale)
+              ->get();
+          $vl = NGasValeGasFase2::where('id', $idVale)->first();
+
+          if ($titulo->count() == 0) {
+              TituloFuncionario::create([
+                  'senha_aleatoria' => $vl->senha_aleatoria,
+                  'id_lote' => $vl->lote->id ?? null,
+                  'id_valegas' => $vl->id,
+                  'valor' => $valor_un ?? null,
+                  'id_user' => auth()->user()->id,
+                  'id_fornecedor' => $id_fornecedor,
+                  'id_recibo_fornecedor' => $vl->reciboFuncionarios->id ?? null
+              ]);
+          }else{
+              Log::info("Título já existe para vale id: $idVale");
+              foreach($titulo as $t){
+                 $t->id_recibo_fornecedor = $vl->reciboFuncionarios->id ?? null;
+                 $t->save();
+              }
+          }
+      }
+
+      # Montar resposta
+      $data = [];
+      if (!empty($recibo->filial)) {
+          $cnpj_filial = $recibo->filial->cnpj;
+          foreach ($recibosOut as $colig => $recs) {
+              foreach ($recs as $rec) {
+                  $data[] = [
+                      'rec' => $rec,
+                      'cnpj' => $rec->fornecedor->cpf_cnpj,
+                      'vales' => $vales_retorno[$colig] ?? [],
+                      'invalidos' => $rec->invalidos,
+                      'coligada' => $rec->coligada,
+                      'taxa_entrega' => (float)$val->taxa_entrega,
+                      'preco_venda' => (float)$val->preco_venda,
+                      'cnpj_filial' => $cnpj_filial,
+                      'id_filial' => $rec->filial->id,
+                  ];
+
+                  try{
+                    $retorno = $this->sapService->criarNotaCreditoFuncionarios(["id_recibo" => $rec->id]);
+                    Log::info("Retorno SAP Ordem Venda Social: ".json_encode($retorno));
+                  }
+                  catch(\Exception $e){
+                    Log::error("Erro ao criar nota de crédito no SAP para recibo id: ".$rec->id." - ".$e->getMessage());
+                  }
+
+              }
+          }
+      } else {
+          $data['invalidos'] = $vales_retorno['invalidos'] ?? [];
+      }
+
+      return response()->json($data);
   }
 
 
@@ -1589,6 +1931,98 @@ class NGasController extends Controller
   }
 
 
+
+  public function preValidacaoValeGas(Request $request){
+    $senha_aleatoria = $request->senha_aleatoria;
+    $id_tipo_vale = $request->tipo_vale;
+
+    $vales = $this->getValesPorSenhaTipoVale($senha_aleatoria, $id_tipo_vale);
+
+    if($vales->count()==0)
+      return response()->json(['msg'=>"Vale nao encontrado ou vencido"],400);
+
+    if($vales->count()>1){
+      $vales = $this->conferirTitulosEVales($senha_aleatoria, $id_tipo_vale,$vales);
+      return response()->json(['msg'=>"Mais de um vale encontrado, selecione o desejado",'vales'=>$vales], 200);
+    }
+     $vales = $vales->where('id_recibo_credito_pagamento',null);
+     if($vales->count()==0)
+      return response()->json(['msg'=>"Vale ja utilizado"],400);
+    return response()->json(['msg'=>"Vale encontrado",'vale'=>$vales->first()],200);
+  }
+
+  private function conferirTitulosEVales($senha_aleatoria, $id_tipo_vale,$valesEntrada=null){
+    switch($id_tipo_vale){
+      case 2: //Social
+        $titulos = TituloSocial::where('senha_aleatoria',$senha_aleatoria)
+                  ->get();
+        $vales   = NGasValeGasFase2::where('senha_aleatoria',$senha_aleatoria)
+                  ->whereNotNull('id_recibo_credito_pagamento')
+                  ->whereHas('lote',function($q){
+                    $q->where('id_tipo_vale',2);
+                  })
+                  ->get();
+
+        foreach ($titulos as $titulo) {
+            $valeCorreto = $vales->where('senha_aleatoria', $titulo->senha_aleatoria)->where('id_recibo_credito_pagamento', $titulo->id_recibo_fornecedor);
+            if($valeCorreto->count()>0){
+                $valeCorreto = $valeCorreto->first();
+                if( $titulo->id_valegas != $valeCorreto->id)
+                {
+                    Log::warning("Título {$titulo->id} estava com id_valegas incorreto ({$titulo->id_valegas}), ajustado para {$valeCorreto->id}");
+                    $titulo->id_valegas = $valeCorreto->id;
+                    $titulo->id_lote = $valeCorreto->id_lote;
+                    $titulo->save();
+                }
+            }
+
+        }
+
+        $valesNaoAssociados = $vales->filter(function($vale) use ($titulos) {
+          return !$titulos->contains('id_valegas', $vale->id);
+        });
+        if($valesNaoAssociados->count()>0){
+          foreach($valesNaoAssociados as $vale){
+            $vale->id_recibo_credito_pagamento = null;
+            $vale->id_fornecedor_recibo = null;
+            $vale->data_fornecedor_recibo = null;
+            $vale->save();
+            Log::info("Vale {$vale->senha_aleatoria} desvinculado do recibo {$vale->id_recibo_credito_pagamento}" );
+
+          }
+          $valesEntrada = $this->getValesPorSenhaTipoVale($senha_aleatoria, $id_tipo_vale);
+
+        }
+        return $valesEntrada;
+      case 4: //Funcionario
+        // $titulo = TituloFuncionario::where('senha_aleatoria',$senha_aleatoria)
+        //           ->whereNull('id_recibo_fornecedor')
+        //           ->get();
+        // $vales   = NGasValeGasFase2::where('senha_aleatoria',$senha_aleatoria)
+        //           ->whereNull('id_recibo_credito_pagamento')
+        //           ->whereHas('lote',function($q){
+        //             $q->where('id_tipo_vale',4);
+        //           })
+        //           ->get();
+          return $valesEntrada;
+
+      default:
+        return $valesEntrada;
+
+    }
+  }
+
+  private function getValesPorSenhaTipoVale($senha_aleatoria, $id_tipo_vale){
+    return NGasValeGasFase2::where('senha_aleatoria',$senha_aleatoria)
+                  ->whereHas('lote',function($q) use ($id_tipo_vale) {
+                    $q->where('id_tipo_vale',$id_tipo_vale);
+                    $q->where('vencimento_validacao_revenda','>=',Carbon::now());
+                  })
+                  ->select('id','senha_aleatoria','cod_seq','id_lote','id_recibo_credito_pagamento','id_fornecedor_recibo','data_fornecedor_recibo')
+                  ->get();
+  }
+
+
   public function getById($id, Request $request)
   {
     $tipo = $request->tipo;
@@ -1607,6 +2041,102 @@ class NGasController extends Controller
     return response()->json($notaFiscal);
   }
 
+
+  public function excluirReciboFuncionario(Request $request)
+  {
+      $request->validate([
+          'id' => 'required|integer|exists:recibo_fornecedor_funcionarios,id',
+      ]);
+      $recibo = ReciboFornecedorFuncionario::find($request->id);
+      if (!empty($recibo->id_nota_debito_funcionario)) {
+          return response()->json([
+              'error' => 'Recibo vinculado a nota de débito, não pode ser excluído. Entre em contato com o suporte.'
+          ], 400);
+      }
+      DB::beginTransaction();
+      try
+        {
+          $idPerfil = Auth::user()->id_perfil;
+          if($idPerfil == null ||$idPerfil != 1)
+            throw new \Exception("Usuário sem permissão para esta ação");
+
+          LogsRecibo::create([
+              'recibo_fornecedor_funcionarios_id'        => $recibo->id,
+              'antigo' => $recibo->toJson(),
+              'coluna'           => 'obj',
+              'user_id'          => Auth::id() ?? 0,
+              'ip_address'       => $request->ip(),
+          ]);
+          $titulos = TituloFuncionario::where('id_recibo_fornecedor', $recibo->id)->get();
+          if ($titulos->count() > 0) {
+              $valesIds = $titulos->pluck('id_valegas')->toArray();
+
+              NGasValeGasFase2::whereIn('id', $valesIds)->update([
+                  'id_recibo_credito_pagamento' => null,
+                  'data_fornecedor_recibo' => null,
+                  'id_fornecedor_recibo' => null,
+              ]);
+
+              TituloFuncionario::where('id_recibo_fornecedor', $recibo->id)->delete();
+          }
+          $recibo->delete();
+          DB::commit();
+          return response()->json([
+              'success' => true,
+              'message' => 'Recibo excluído com sucesso.'
+          ]);
+      } catch (\Exception $e) {
+          DB::rollBack();
+          return response()->json([
+              'error' => 'Erro ao excluir recibo: ' . $e->getMessage()
+          ], 500);
+      }
+  }
+  public function excluirReciboSocial(Request $request)
+  {
+      $request->validate([
+          'id' => 'required|integer|exists:recibo_fornecedor_social,id',
+      ]);
+
+      DB::beginTransaction();
+      try
+        {
+          $idPerfil = Auth::user()->id_perfil;
+          if($idPerfil == null ||$idPerfil != 1)
+            throw new \Exception("Usuário sem permissão para esta ação");
+          $recibo = ReciboFornecedorSocial::find($request->id);
+            LogsRecibo::create([
+                'recibo_fornecedor_social_id'        => $recibo->id,
+                'antigo' => $recibo->toJson(),
+                'coluna'           => 'obj',
+                'user_id'          => Auth::id() ?? 0,
+                'ip_address'       => $request->ip(),
+            ]);
+            $titulos = TituloSocial::where('id_recibo_fornecedor', $recibo->id)->get();
+            if ($titulos->count() > 0) {
+                $valesIds = $titulos->pluck('id_valegas')->toArray();
+
+                NGasValeGasFase2::whereIn('id', $valesIds)->update([
+                    'id_recibo_credito_pagamento' => null,
+                    'data_fornecedor_recibo' => null,
+                    'id_fornecedor_recibo' => null,
+                ]);
+
+                TituloSocial::where('id_recibo_fornecedor', $recibo->id)->delete();
+            }
+            $recibo->delete();
+            DB::commit();
+            return response()->json([
+                'success' => true,
+                'message' => 'Recibo excluído com sucesso.'
+            ]);
+        } catch (\Exception $e) {
+          DB::rollBack();
+          return response()->json([
+              'error' => 'Erro ao excluir recibo: ' . $e->getMessage()
+          ], 500);
+        }
+  }
   public function validacaoCargaImportacao()
   {
     $mesAnoAtual = date('Y-m-') . '01';

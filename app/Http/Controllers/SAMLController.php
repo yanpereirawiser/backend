@@ -63,9 +63,9 @@ class SAMLController extends Controller
       \Log::error('Dados SSO inválidos', $userData);
       return response()->json(['error' => 'Dados SSO inválidos. Contate o suporte informando seu e-mail para mais informações'], 400);
     }
-
     if ($this->verificarUsuarioCriado($userData['email'])) {
       $user = User::where('email', $userData['email'])->first();
+      $this->validarGrupoAtualUsuario($user,$userData['groups']);
       $token = JWTAuth::fromUser($user);
       $userData['token'] = $token;
       return $this->redirectUserToLogin($user);
@@ -80,6 +80,19 @@ class SAMLController extends Controller
     }
 
 
+  }
+
+  private function validarGrupoAtualUsuario($user,$userData){
+    $perfil_acesso = $userData;
+    $perfil = Perfil::whereIn('id_grupo_sso', $perfil_acesso)->orderBy('id','asc')->get();
+    if ($perfil->count() == 0) {
+        \Log::error('Perfil de acesso não encontrado', ['perfil_acesso' => $perfil_acesso]);
+        throw new Exception('Perfil de acesso não encontrado. Contate o suporte informando seu e-mail para mais informações');
+    }
+    if($user->id_perfil != $perfil->first()->id){
+      $user->id_perfil = $perfil->first()->id;
+      $user->save();
+    }
   }
 
   private function verificarUsuarioCriado($email): bool
