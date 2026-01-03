@@ -9,6 +9,7 @@ pipelines:
           script:
             - apt-get update && apt-get install -y rsync openssh-client
 
+            # 1. Geração do .env completo
             - echo "APP_NAME=\"ValegásNgd\"" > .env
             - echo "APP_ENV=development" >> .env
             - echo "APP_KEY=${APP_KEY}" >> .env
@@ -48,35 +49,29 @@ pipelines:
             - echo "SENTRY_LARAVEL_DSN=${SENTRY_LARAVEL_DSN}" >> .env
             - echo "SENTRY_TRACES_SAMPLE_RATE=1.0" >> .env
 
-            - rsync -avz --delete -e "ssh -o StrictHostKeyChecking=no" --exclude='.git/' --exclude='node_modules/' --exclude='storage/' ./ wiser@194.163.175.62:/var/www/ngas_backend_dev/
+            # 2. RSYNC (Versão funcional: impede a deleção da pasta vendor no servidor)
+            - rsync -avz --delete -e "ssh -o StrictHostKeyChecking=no" --exclude='.git/' --exclude='node_modules/' --exclude='storage/' --exclude='vendor/' ./ wiser@194.163.175.62:/var/www/ngas_backend_dev/
 
+            # 3. Deploy via SSH (Unificado para evitar múltiplas conexões e travamentos)
             - pipe: atlassian/ssh-run:0.6.0
               variables:
                 SSH_USER: 'wiser'
                 SERVER: '194.163.175.62'
                 COMMAND: |
                   cd /var/www/ngas_backend_dev
-                  docker-compose up -d --build
-
-                  docker-compose exec -T app php artisan package:discover
-                  docker-compose exec -T app php artisan config:cache
-                  docker-compose exec -T app php artisan route:cache
-            - pipe: atlassian/ssh-run:0.6.0
-              variables:
-                SSH_USER: 'wiser'
-                SERVER: '194.163.175.62'
-                COMMAND: |
-                  export COMPOSE_INTERACTIVE_NO_CLI=1
-                  cd /var/www/ngas_backend_dev
-
                   sudo chown -R wiser:wiser .
 
+                  # Reinicia o ambiente garantindo a recriação do container
                   docker-compose down --remove-orphans || true
                   docker-compose up -d --build --force-recreate
 
+                  # Limpeza de cache para evitar o erro de ServiceProvider
                   docker-compose exec -T app rm -f bootstrap/cache/packages.php bootstrap/cache/services.php bootstrap/cache/config.php
 
-                  docker-compose exec -T app composer dump-autoload -o
+                  # ESSENCIAL: Recria a pasta vendor que faltou na imagem image_86fd84.png
+                  docker-compose exec -T app composer install --no-interaction --prefer-dist --no-scripts
 
+                  # Finalização Laravel
                   docker-compose exec -T app php artisan package:discover
                   docker-compose exec -T app php artisan config:cache
+                  docker-compose exec -T app php artisan route:cache
