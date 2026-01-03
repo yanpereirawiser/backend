@@ -18,9 +18,9 @@ class AppServiceProvider extends ServiceProvider
     {
         // Força o esquema HTTPS se o cabeçalho X-Forwarded-Proto estiver presente
         // Isso resolve o loop de redirecionamento (ERR_TOO_MANY_REDIRECTS)
-        if (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https') {
-            URL::forceScheme('https');
-        }
+        // if (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https') {
+        //     URL::forceScheme('https');
+        // }
 
         // Configurações de Localização e Schema
         \Carbon\Carbon::setLocale('pt_BR.utf8');
