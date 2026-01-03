@@ -2,10 +2,23 @@ image: atlassian/default-image:3
 
 pipelines:
   branches:
-    develop:
+    develop: # Trigger na branch develop
       - step:
-          name: Deploy to Production Server
+          name: Sync and Deploy to Production (Docker)
+          deployment: Development
           script:
-            - apt-get update 
-            - rsync -avz --delete ./ wiser@194.163.175.62:/var/www/ngas_dev/
-            - ssh wiser@194.163.175.62 'cd /var/www/ngas_dev && composer install --no-dev'
+            # 1. Sincroniza os arquivos com o servidor (exceto pastas desnecessárias)
+            - rsync -avz --delete --exclude='.git/' --exclude='node_modules/' --exclude='storage/' ./ wiser@194.163.175.62:/var/www/ngas_backend_dev/
+            
+            # 2. Executa os comandos de Docker e Laravel dentro do servidor
+            - pipe: atlassian/ssh-run:0.6.0
+              variables:
+                SSH_USER: 'wiser'
+                SERVER: '194.163.175.62'
+                COMMAND: |
+                  cd /var/www/ngas_backend_dev
+
+                  docker-compose up -d --build
+                  docker-compose exec -T ngas_backend composer install --no-dev --optimize-autoloader
+                  docker-compose exec -T ngas_backend php artisan config:cache
+                  docker-compose exec -T ngas_backend php artisan route:cache
