@@ -35,6 +35,7 @@ pipelines:
             - echo "MAIL_USERNAME=${MAIL_USERNAME}" >> .env
             - echo "MAIL_PASSWORD=${MAIL_PASSWORD}" >> .env
             - echo "MAIL_ENCRYPTION=null" >> .env
+            - echo "SESSION_SECURE_COOKIE=true" >> .env
             - echo "JWT_SECRET=${JWT_SECRET}" >> .env
             - echo "URL_DOWNLOAD_VALEGAS=\"https://backend-devvalegas.wisertecnologia.com.br/api/v1/downloadNgasLote?id_lote=\"" >> .env
             - echo "SSO_REDIRECT_URL=\"https://front-devvalegas.wisertecnologia.com.br/validarSso.php\"" >> .env
