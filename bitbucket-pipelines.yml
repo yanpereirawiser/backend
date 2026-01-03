@@ -60,14 +60,14 @@ pipelines:
                 COMMAND: |
                   cd /var/www/ngas_backend_dev
 
+                  docker-compose down --remove-orphans
+
                   docker-compose up -d --build
 
                   docker-compose exec -T app rm -f bootstrap/cache/services.php bootstrap/cache/packages.php
 
                   docker-compose exec -T app composer install --no-interaction --no-scripts
-
                   docker-compose exec -T app composer dump-autoload -o
 
                   docker-compose exec -T app php artisan package:discover
                   docker-compose exec -T app php artisan config:cache
-                  docker-compose exec -T app php artisan route:cache
