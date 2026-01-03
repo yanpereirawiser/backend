@@ -8,17 +8,22 @@ pipelines:
           deployment: Development
           script:
             - apt-get update && apt-get install -y rsync openssh-client
-            - rsync -avz --delete --exclude='.git/' --exclude='node_modules/' --exclude='storage/' ./ wiser@194.163.175.62:/var/www/ngas_backend_dev/
-            
-            # 2. Executa os comandos de Docker e Laravel dentro do servidor
+
+            - rsync -avz --delete -e "ssh -o StrictHostKeyChecking=no" --exclude='.git/' --exclude='node_modules/' --exclude='storage/' ./ wiser@194.163.175.62:/var/www/ngas_backend_dev/
+
             - pipe: atlassian/ssh-run:0.6.0
               variables:
                 SSH_USER: 'wiser'
                 SERVER: '194.163.175.62'
+                SSH_PORT: '22'
+                EXTRA_ARGS: '-o StrictHostKeyChecking=no'
                 COMMAND: |
                   cd /var/www/ngas_backend_dev
 
+                  # Sobe o container reconstruindo a imagem com o código novo
                   docker-compose up -d --build
+
+                  # Executa comandos internos (Certifique-se que o nome do serviço no docker-compose é 'ngas_backend')
                   docker-compose exec -T ngas_backend composer install --no-dev --optimize-autoloader
                   docker-compose exec -T ngas_backend php artisan config:cache
                   docker-compose exec -T ngas_backend php artisan route:cache
