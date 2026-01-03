@@ -9,7 +9,7 @@ pipelines:
           script:
             - apt-get update && apt-get install -y rsync openssh-client
 
-            # 1. Geração do arquivo .env completo
+            # 1. Geração do .env completo
             - echo "APP_NAME=\"ValegásNgd\"" > .env
             - echo "APP_ENV=development" >> .env
             - echo "APP_KEY=${APP_KEY}" >> .env
@@ -49,10 +49,10 @@ pipelines:
             - echo "SENTRY_LARAVEL_DSN=${SENTRY_LARAVEL_DSN}" >> .env
             - echo "SENTRY_TRACES_SAMPLE_RATE=1.0" >> .env
 
-            # 2. Sincronização (Corrigida para evitar o erro "No such file or directory")
+            # 2. Sincronização em linha única para evitar erro de interpretação de parâmetros
             - rsync -avz --delete --no-perms -e "ssh -o StrictHostKeyChecking=no" --exclude='.git/' --exclude='node_modules/' --exclude='storage/' --exclude='vendor/' ./ wiser@194.163.175.62:/var/www/ngas_backend_dev/
 
-            # 3. Execução do Deploy via SSH
+            # 3. Deploy via SSH
             - pipe: atlassian/ssh-run:0.6.0
               variables:
                 SSH_USER: 'wiser'
@@ -60,21 +60,21 @@ pipelines:
                 COMMAND: |
                   cd /var/www/ngas_backend_dev
                   
-                  # Garante permissões corretas para o usuário wiser antes do docker mexer
+                  # Corrige permissões de arquivos que o root do docker pode ter travado
                   sudo chown -R wiser:wiser .
 
-                  # Reinicia o ambiente docker
+                  # Reinicia o ambiente
                   docker-compose down --remove-orphans
                   docker-compose up -d --build
 
-                  # Limpeza de cache interna para evitar erro de ServiceProvider
+                  # Remove caches que causam erro de "Class Not Found" no Sentry
                   docker-compose exec -T app rm -f bootstrap/cache/packages.php bootstrap/cache/services.php bootstrap/cache/config.php
 
-                  # Instalação limpa de dependências (PHP 7.2)
+                  # Instala dependências sem disparar scripts automáticos que travam o build
                   docker-compose exec -T app composer install --no-interaction --prefer-dist --no-scripts
                   docker-compose exec -T app composer dump-autoload -o
 
-                  # Finalização Laravel
+                  # Comandos Artisan para finalizar o deploy
                   docker-compose exec -T app php artisan package:discover
                   docker-compose exec -T app php artisan config:clear
                   docker-compose exec -T app php artisan config:cache
