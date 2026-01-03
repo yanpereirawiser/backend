@@ -1,10 +1,9 @@
 services:
-  app:
+  ngas_backend: # Nome do serviço usado no pipeline
     build: .
     container_name: backend-ngas
+    restart: always
     ports:
       - "8000:80"
-    volumes:
-      - .:/var/www/html/backend
     environment:
       - APACHE_DOCUMENT_ROOT=/var/www/html/backend/public
