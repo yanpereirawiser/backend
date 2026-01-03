@@ -64,5 +64,6 @@ pipelines:
 
                   docker-compose exec -T app php artisan clear-compiled
                   docker-compose exec -T app php artisan config:clear
-                  docker-compose exec -T app php composer.phar install
                   docker-compose exec -T app composer require sentry/sentry-laravel
+                  docker-compose exec -T app php composer.phar install
+                  
