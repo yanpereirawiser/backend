@@ -29,5 +29,8 @@ COPY . .
 
 # Instalação SEM rodar scripts (isso impede o erro do Sentry no build)
 RUN composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts
+# Ajusta permissões para o usuário do Apache dentro do container
+RUN chown -R www-data:www-data /var/www/html/backend/storage /var/www/html/backend/bootstrap/cache
+RUN chmod -R 775 /var/www/html/backend/storage /var/www/html/backend/bootstrap/cache
 
 EXPOSE 80
