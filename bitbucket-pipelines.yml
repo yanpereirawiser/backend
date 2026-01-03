@@ -5,11 +5,11 @@ pipelines:
     develop:
       - step:
           name: Sync and Deploy NgasBackend
-          deployment: Development # Garante o carregamento das variáveis da aba Development
+          deployment: Development
           script:
             - apt-get update && apt-get install -y rsync openssh-client
 
-            # 1. Geração do arquivo .env (Aspas duplas para expandir variáveis do Bitbucket)
+            # 1. Geração do arquivo .env completo
             - echo "APP_NAME=\"ValegásNgd\"" > .env
             - echo "APP_ENV=development" >> .env
             - echo "APP_KEY=${APP_KEY}" >> .env
@@ -49,14 +49,8 @@ pipelines:
             - echo "SENTRY_LARAVEL_DSN=${SENTRY_LARAVEL_DSN}" >> .env
             - echo "SENTRY_TRACES_SAMPLE_RATE=1.0" >> .env
 
-            # 2. Sincronização (Corrigindo o erro de permissão do rsync)
-            # Adicionado --no-perms e --exclude='vendor/' para evitar conflitos com o root do Docker
-            - rsync -avz --delete --no-perms -e "ssh -o StrictHostKeyChecking=no" \
-              --exclude='.git/' \
-              --exclude='node_modules/' \
-              --exclude='storage/' \
-              --exclude='vendor/' \
-              ./ wiser@194.163.175.62:/var/www/ngas_backend_dev/
+            # 2. Sincronização (Corrigida para evitar o erro "No such file or directory")
+            - rsync -avz --delete --no-perms -e "ssh -o StrictHostKeyChecking=no" --exclude='.git/' --exclude='node_modules/' --exclude='storage/' --exclude='vendor/' ./ wiser@194.163.175.62:/var/www/ngas_backend_dev/
 
             # 3. Execução do Deploy via SSH
             - pipe: atlassian/ssh-run:0.6.0
@@ -66,23 +60,21 @@ pipelines:
                 COMMAND: |
                   cd /var/www/ngas_backend_dev
 
-                  # Ajuste de dono dos arquivos para evitar erros de escrita do Docker/Rsync
+                  # Garante permissões corretas para o usuário wiser antes do docker mexer
                   sudo chown -R wiser:wiser .
 
-                  # Derruba containers antigos e remove órfãos para evitar conflito de nomes
+                  # Reinicia o ambiente docker
                   docker-compose down --remove-orphans
-
-                  # Sobe reconstruindo a imagem local
                   docker-compose up -d --build
 
-                  # Limpeza profunda de cache (Resolve o erro "Class Sentry not found")
+                  # Limpeza de cache interna para evitar erro de ServiceProvider
                   docker-compose exec -T app rm -f bootstrap/cache/packages.php bootstrap/cache/services.php bootstrap/cache/config.php
 
-                  # Instalação limpa das dependências dentro do container
+                  # Instalação limpa de dependências (PHP 7.2)
                   docker-compose exec -T app composer install --no-interaction --prefer-dist --no-scripts
                   docker-compose exec -T app composer dump-autoload -o
 
-                  # Comandos finais do Laravel
+                  # Finalização Laravel
                   docker-compose exec -T app php artisan package:discover
                   docker-compose exec -T app php artisan config:clear
                   docker-compose exec -T app php artisan config:cache
