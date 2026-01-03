@@ -48,7 +48,7 @@ pipelines:
             - echo "SENTRY_LARAVEL_DSN=${SENTRY_LARAVEL_DSN}" >> .env
             - echo "SENTRY_TRACES_SAMPLE_RATE=1.0" >> .env
 
-            - rsync -avz --delete -e "ssh -o StrictHostKeyChecking=no" --exclude='.git/' --exclude='node_modules/' --exclude='storage/' --exclude='vendor/' ./ wiser@194.163.175.62:/var/www/ngas_backend_dev/
+            - rsync -avz --delete -e "ssh -o StrictHostKeyChecking=no" --exclude='.git/' --exclude='node_modules/' --exclude='storage/' ./ wiser@194.163.175.62:/var/www/ngas_backend_dev/
 
 
             - pipe: atlassian/ssh-run:0.6.0
@@ -64,5 +64,4 @@ pipelines:
 
                   docker-compose exec -T app php artisan clear-compiled
                   docker-compose exec -T app php artisan config:clear
-                  docker-compose exec -T app php artisan package:discover
-                  docker-compose exec -T app php artisan config:cache
+                  docker-compose exec -T app php composer.phar install
