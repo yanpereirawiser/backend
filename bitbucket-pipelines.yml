@@ -5,11 +5,10 @@ pipelines:
     develop:
       - step:
           name: Sync and Deploy NgasBackend
-          deployment: Development # Vincula obrigatoriamente às variáveis da aba Development
+          deployment: Development
           script:
             - apt-get update && apt-get install -y rsync openssh-client
 
-            # 1. Geração do .env usando ASPAS DUPLAS para permitir a expansão das variáveis
             - echo "APP_NAME=\"ValegásNgd\"" > .env
             - echo "APP_ENV=development" >> .env
             - echo "APP_KEY=${APP_KEY}" >> .env
@@ -49,29 +48,25 @@ pipelines:
             - echo "SENTRY_LARAVEL_DSN=${SENTRY_LARAVEL_DSN}" >> .env
             - echo "SENTRY_TRACES_SAMPLE_RATE=1.0" >> .env
 
-            # 2. Sincronização dos arquivos para o servidor
-            - rsync -avz --delete -e "ssh -o StrictHostKeyChecking=no" --exclude='.git/' --exclude='node_modules/' --exclude='storage/' ./ wiser@194.163.175.62:/var/www/ngas_backend_dev/
+            - rsync -avz --delete -e "ssh -o StrictHostKeyChecking=no" --exclude='.git/' --exclude='node_modules/' --exclude='storage/' --exclude='vendor/' ./ wiser@194.163.175.62:/var/www/ngas_backend_dev/
 
-            # 3. Execução do Deploy via SSH
             - pipe: atlassian/ssh-run:0.6.0
               variables:
                 SSH_USER: 'wiser'
                 SERVER: '194.163.175.62'
                 COMMAND: |
                   cd /var/www/ngas_backend_dev
+                  
+                  # 3.1 Correção de permissão para o usuário wiser
+                  sudo chown -R wiser:wiser .
 
-                  # Sobe o container reconstruindo a imagem local
-                  docker-compose up -d --build
+                  # 3.2 Força o Docker a recriar o container com o código novo
+                  docker-compose up -d --build --force-recreate
 
-                  # Usa o nome do serviço correto (ajustado para 'app' conforme seu cenário)
-                  # Roda o composer install sem disparar scripts para evitar o erro do Sentry ServiceProvider
-                  docker-compose exec -T app composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts
+                  # 3.3 Garante que as dependências existam (Essencial para o erro da Imagem image_86fd84.png)
+                  docker-compose exec -T app composer install --no-interaction --prefer-dist --no-scripts
 
-                  # Agora que o vendor está ok, limpa e gera os caches
+                  # 3.4 Limpeza e cache do Laravel
                   docker-compose exec -T app php artisan package:discover
-                  docker-compose exec -T app php artisan config:clear
                   docker-compose exec -T app php artisan config:cache
                   docker-compose exec -T app php artisan route:cache
-
-                  # Limpeza de imagens antigas para economizar espaço
-                  docker image prune -f
