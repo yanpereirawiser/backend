@@ -64,9 +64,10 @@ pipelines:
 
                   docker-compose up -d --build
 
-                  docker-compose exec -T app rm -f bootstrap/cache/services.php bootstrap/cache/packages.php
+                  docker-compose exec -T app rm -f bootstrap/cache/packages.php bootstrap/cache/services.php bootstrap/cache/config.php
 
-                  docker-compose exec -T app composer install --no-interaction --no-scripts
+                  docker-compose exec -T app composer install --no-interaction --prefer-dist --no-scripts
+
                   docker-compose exec -T app composer dump-autoload -o
 
                   docker-compose exec -T app php artisan package:discover
