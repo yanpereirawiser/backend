@@ -57,16 +57,11 @@ pipelines:
                 COMMAND: |
                   cd /var/www/ngas_backend_dev
 
-                  # 3.1 Correção de permissão para o usuário wiser
-                  sudo chown -R wiser:wiser .
-
-                  # 3.2 Força o Docker a recriar o container com o código novo
                   docker-compose up -d --build --force-recreate
 
-                  # 3.3 Garante que as dependências existam (Essencial para o erro da Imagem image_86fd84.png)
-                  docker-compose exec -T app composer install --no-interaction --prefer-dist --no-scripts
+                  docker-compose exec -T app rm -f bootstrap/cache/packages.php bootstrap/cache/services.php bootstrap/cache/config.php
 
-                  # 3.4 Limpeza e cache do Laravel
+                  docker-compose exec -T app composer dump-autoload -o
+
                   docker-compose exec -T app php artisan package:discover
                   docker-compose exec -T app php artisan config:cache
-                  docker-compose exec -T app php artisan route:cache
