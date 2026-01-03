@@ -58,9 +58,9 @@ pipelines:
                   cd /var/www/ngas_backend_dev
                   docker-compose up -d --build
                   
-                  docker-compose exec -T ngas_backend php artisan package:discover
-                  docker-compose exec -T ngas_backend php artisan config:cache
-                  docker-compose exec -T ngas_backend php artisan route:cache
+                  docker-compose exec -T app php artisan package:discover
+                  docker-compose exec -T app php artisan config:cache
+                  docker-compose exec -T app php artisan route:cache
             - pipe: atlassian/ssh-run:0.6.0
               variables:
                 SSH_USER: 'wiser'
