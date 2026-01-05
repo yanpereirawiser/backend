@@ -90,7 +90,7 @@ class CargaImport implements ToModel, WithHeadingRow, WithEvents, WithChunkReadi
                   'preco_venda'=>$row['preco_de_venda'],
                   'custo'=>$row['custo'],
                   'taxa_entrega'=>$row['taxa_de_entrega'],
-                  'codigo_ebs' => $row['codigo_erp'],
+                  'codigo_ebs' => $row['codigo_ebs'],
                   'id_filial' => $idFilial,
                   'codigo_filial'=>$row['codigo_filial'],
               ];

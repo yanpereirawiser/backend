@@ -37,6 +37,7 @@ return [
             'driver' => 'stack',
             'channels' => ['daily', 'sentry'],
             'ignore_exceptions' => false,
+            'level' => env('LOG_LEVEL', 'info'),
         ],
 
         'single' => [
