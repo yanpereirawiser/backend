@@ -18,7 +18,7 @@ RUN apt-get update && apt-get install -y \
 
 RUN touch /var/log/cron.log && chmod 666 /var/log/cron.log
 
-RUN echo "* * * * * root php /var/www/html/backend/artisan schedule:run >> /var/log/cron.log 2>&1\n" > /etc/cron.d/laravel-scheduler
+RUN echo "* * * * * root /usr/local/bin/php /var/www/html/backend/artisan schedule:run >> /var/log/cron.log 2>&1\n" > /etc/cron.d/laravel-scheduler
 
 RUN chmod 0644 /etc/cron.d/laravel-scheduler
 
