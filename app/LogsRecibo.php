@@ -49,7 +49,8 @@ class LogsRecibo extends Model
       'recibo_fornecedor_valegas_id' => $tipo == 'coligado' ? $id : null
     ];
 
-    $log = new LogsRecibo($valoresIdsRecibo);
+    $log = new LogsRecibo();
+    $log->fill($valoresIdsRecibo);
     $log->coluna = $coluna;
     $log->antigo = $valorAntigo;
     $log->novo = $valorNovo;
