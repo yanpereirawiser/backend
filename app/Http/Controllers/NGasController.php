@@ -181,8 +181,7 @@ class NGasController extends Controller
 
       return response()->json('Dados importados com sucesso', 200);
     } catch (\Exception $e) {
-      return response()->json([$e->getMessage(), $e->getLine(), $e->getFile()]);
-      return response()->json(['msg' => $e->getMessage()], 500);
+      return response()->json([$e->getMessage(), $e->getLine(), $e->getFile()],500);
     }
   }
 

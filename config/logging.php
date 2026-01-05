@@ -35,7 +35,8 @@ return [
     'channels' => [
         'stack' => [
             'driver' => 'stack',
-            'channels' => ['single'],
+            'channels' => ['daily', 'sentry'],
+            'ignore_exceptions' => false,
         ],
 
         'single' => [
@@ -75,6 +76,9 @@ return [
         'errorlog' => [
             'driver' => 'errorlog',
             'level' => 'debug',
+        ],
+        'sentry' => [
+            'driver' => 'sentry',
         ],
     ],
 

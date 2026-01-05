@@ -53,61 +53,60 @@ class CargaImport implements ToModel, WithHeadingRow, WithEvents, WithChunkReadi
     }
     public function model(array $row)
     {
-        if(sizeOf($row)<2){
-            $this->acomp->status = 0;
-            $this->acomp->save();
-            $carga = ImportacaoCarga::find($this->idCarga);
-            $carga->status= 0;
-            $carga->save();
-            throw new \Exception('Erro ao importar arquivo, verifique se o arquivo está no formato correto');
-        }
+      try{
+          $linhaAtual = $this->getRowNumber();
 
-        $linhaAtual = $this->getRowNumber();
+          if((int)$linhaAtual%6==0 || $this->totRows == $linhaAtual){
+              $calculaPerc = $this->calculaPercentual($this->totRows,$linhaAtual);
+              $this->acomp->percentual = $calculaPerc;
+              $this->acomp->save();
+              Log::debug($linhaAtual." - ".$calculaPerc."%");
+          }
+          if($linhaAtual == 10){
+              $this->acomp->total_linhas = $this->totRows;
+              $this->acomp->save();
+          }
+          if(!empty($row['filial'])){
+              $ar = explode('_',$row['codigo_filial']);
+              $codFilial = $ar[1]." ".$ar[2];
 
-        if((int)$linhaAtual%6==0 || $this->totRows == $linhaAtual){
-            $calculaPerc = $this->calculaPercentual($this->totRows,$linhaAtual);
-            $this->acomp->percentual = $calculaPerc;
-            $this->acomp->save();
-            Log::debug($linhaAtual." - ".$calculaPerc."%");
-        }
-        if($linhaAtual == 10){
-            $this->acomp->total_linhas = $this->totRows;
-            $this->acomp->save();
-        }
-        // Log::debug($row);
-        if(!empty($row['filial'])){
-            $ar = explode('_',$row['codigo_filial']);
-            $codFilial = $ar[1]." ".$ar[2];
-
-            $filial  = NGasFiliais::where('razao_social','like','%'.$codFilial.'%')->get();
-            $idFilial = 0;
-            if($filial->count()>0){
-                $filial = $filial->first();
-                $idFilial = $filial->id;
-            }
-            $obj =  [
-                'mes_ano' => !empty($row['mes_vigencia']) ? Date::excelToDateTimeObject(intval($row['mes_vigencia']))->format('Y-m-d') : '',
-                'data_inicial'=>!empty($row['data_inicial']) ? Date::excelToDateTimeObject(intval($row['data_inicial']))->format('Y-m-d') : '',
-                'empresa'=>$row['empresa'],
-                'filial'=>$row['filial'],
-                'uf'=>$row['uf'],
-                'municipio'=>$row['municipio'],
-                'cnpj_cliente'=> $row['cnpj'],
-                'revendedor'=>$row['revendedor'],
-                'endereco'=>$row['endereco'],
-                'id_carga'=>$this->idCarga,
-                'preco_venda'=>$row['preco_venda'],
-                'custo'=>$row['custo'],
-                'taxa_entrega'=>$row['taxa_entrega'],
-                'codigo_ebs' => $row['codigo_erp'],
-                'id_filial' => $idFilial,
-                'codigo_filial'=>$row['codigo_filial'],
-            ];
+              $filial  = NGasFiliais::where('razao_social','like','%'.$codFilial.'%')->get();
+              $idFilial = 0;
+              if($filial->count()>0){
+                  $filial = $filial->first();
+                  $idFilial = $filial->id;
+              }
+              $obj =  [
+                  'mes_ano' => !empty($row['mes_vigencia']) ? Date::excelToDateTimeObject(intval($row['mes_vigencia']))->format('Y-m-d') : '',
+                  'data_inicial'=>!empty($row['data_inicial']) ? Date::excelToDateTimeObject(intval($row['data_inicial']))->format('Y-m-d') : '',
+                  'empresa'=>$row['empresa'],
+                  'filial'=>$row['filial'],
+                  'uf'=>$row['uf'],
+                  'municipio'=>$row['municipio'],
+                  'cnpj_cliente'=> $row['cnpj_cliente'],
+                  'revendedor'=>$row['revendedor'],
+                  'endereco'=>$row['endereco'],
+                  'id_carga'=>$this->idCarga,
+                  'preco_venda'=>$row['preco_de_venda'],
+                  'custo'=>$row['custo'],
+                  'taxa_entrega'=>$row['taxa_de_entrega'],
+                  'codigo_ebs' => $row['codigo_erp'],
+                  'id_filial' => $idFilial,
+                  'codigo_filial'=>$row['codigo_filial'],
+              ];
 
 
 
-            return new ImportacaoValores($obj);
-        }
+                return new ImportacaoValores($obj);
+          }
+
+      }catch(\Exception $e){
+          Log::warning($row);
+          Log::error('Erro na importação da carga ID '.$this->idCarga.' na linha '.$this->getRowNumber().': '.$e->getMessage());
+          throw $e;
+      }
+
+
 
     }
     public function headingRow(): int
