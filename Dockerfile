@@ -16,11 +16,10 @@ RUN apt-get update && apt-get install -y \
     && docker-php-ext-install imap \
     && a2enmod rewrite headers
 
-# =========================
-# Configuração do Cron do Laravel
-# =========================
-# Adicionado \n ao final e garantindo que rode como root
-RUN echo "* * * * * root php /var/www/html/backend/artisan schedule:run >> /dev/null 2>&1\n" > /etc/cron.d/laravel-scheduler
+RUN touch /var/log/cron.log && chmod 666 /var/log/cron.log
+
+RUN echo "* * * * * root php /var/www/html/backend/artisan schedule:run >> /var/log/cron.log 2>&1\n" > /etc/cron.d/laravel-scheduler
+
 RUN chmod 0644 /etc/cron.d/laravel-scheduler
 
 # =========================
