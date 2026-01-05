@@ -60,7 +60,7 @@ class CargaImport implements ToModel, WithHeadingRow, WithEvents, WithChunkReadi
               $calculaPerc = $this->calculaPercentual($this->totRows,$linhaAtual);
               $this->acomp->percentual = $calculaPerc;
               $this->acomp->save();
-              Log::debug($linhaAtual." - ".$calculaPerc."%");
+              // Log::debug($linhaAtual." - ".$calculaPerc."%");
           }
           if($linhaAtual == 10){
               $this->acomp->total_linhas = $this->totRows;

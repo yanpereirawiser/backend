@@ -9,3 +9,12 @@ services:
       - .:/var/www/html/backend
     environment:
       - APACHE_DOCUMENT_ROOT=/var/www/html/backend/public
+  worker:
+    build: .
+    container_name: backend-worker
+    restart: always
+    command: php artisan queue:work
+    volumes:
+      - .:/var/www/html/backend
+    environment:
+      - APACHE_DOCUMENT_ROOT=/var/www/html/backend/public

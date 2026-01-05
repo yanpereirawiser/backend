@@ -46,7 +46,7 @@ class NgAcompanhamentoCron extends Command
      */
     public function handle()
     {
-        Artisan::call('queue:restart');
-        Artisan::call('queue:work');
+        // Artisan::call('queue:restart');
+        // Artisan::call('queue:work');
     }
 }
