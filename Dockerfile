@@ -19,9 +19,9 @@ RUN apt-get update && apt-get install -y \
 # =========================
 # Configuração do Cron do Laravel
 # =========================
-# Note que o caminho deve ser /var/www/html/backend/artisan conforme seu WORKDIR
-RUN echo "* * * * * root php /var/www/html/backend/artisan schedule:run >> /dev/null 2>&1" > /etc/cron.d/laravel-scheduler
-RUN chmod 0644 /etc/cron.d/laravel-scheduler && crontab /etc/cron.d/laravel-scheduler
+# Adicionado \n ao final e garantindo que rode como root
+RUN echo "* * * * * root php /var/www/html/backend/artisan schedule:run >> /dev/null 2>&1\n" > /etc/cron.d/laravel-scheduler
+RUN chmod 0644 /etc/cron.d/laravel-scheduler
 
 # =========================
 # Configuração do DocumentRoot do Laravel
@@ -64,5 +64,5 @@ EXPOSE 80
 # =========================
 # Inicia o Cron e o Apache
 # =========================
-# Usamos um shell script inline para rodar ambos os processos
-CMD ["sh", "-c", "cron && apache2-foreground"]
+# printenv exporta as variáveis do Docker para que o Cron as enxergue
+CMD ["sh", "-c", "printenv > /etc/environment && cron && apache2-foreground"]
