@@ -43,8 +43,8 @@ pipelines:
             - echo "NGAS_INTEGRACOES_USER=\"${NGAS_INTEGRACOES_USER}\"" >> .env
             - echo "NGAS_INTEGRACOES_PASS=\"${NGAS_INTEGRACOES_PASS}\"" >> .env
             - echo "NGAS_INTEGRACOES_TIMEOUT=25" >> .env
-            - echo "LOG_STACK=\"single,sentry_logs"\"" >> .env
-            - echo "LOG_LEVEL=\"debug, info, notice, warning, error, critical, alert, emergency"\"" >> .env
+            - echo "LOG_STACK=\"single,sentry_logs\"" >> .env
+            - echo "LOG_LEVEL=\"debug, info, notice, warning, error, critical, alert, emergency\"" >> .env
             - echo "SENTRY_ENABLE_LOGS=true" >> .env
             - echo "NGAS_INTEGRACOES_VERIFY_SSL=false" >> .env
             - echo "NGAS_INTEGRACOES_CLOCK_SKEW=60" >> .env
