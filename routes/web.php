@@ -20,6 +20,11 @@ Route::get('/qtdDisps', function (Request $request) {
     $json = json_decode($str, true);
     return sizeOf($json);
 });
+Route::get('/health', function (Request $request) {
+
+    Log::info("Health check OK");
+    return "alive";
+});
 
 
 Route::get('login', function () {
