@@ -4,16 +4,24 @@
 FROM php:7.4-apache
 
 # =========================
-# Instala dependências do Laravel e extensões PHP
+# Instala dependências do Laravel, extensões PHP e CRON
 # =========================
 RUN apt-get update && apt-get install -y \
     libpng-dev libjpeg-dev libfreetype6-dev zip unzip git libzip-dev \
     libc-client-dev libkrb5-dev \
+    cron \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install gd zip pdo_mysql \
     && docker-php-ext-configure imap --with-kerberos --with-imap-ssl \
     && docker-php-ext-install imap \
     && a2enmod rewrite headers
+
+# =========================
+# Configuração do Cron do Laravel
+# =========================
+# Note que o caminho deve ser /var/www/html/backend/artisan conforme seu WORKDIR
+RUN echo "* * * * * root php /var/www/html/backend/artisan schedule:run >> /dev/null 2>&1" > /etc/cron.d/laravel-scheduler
+RUN chmod 0644 /etc/cron.d/laravel-scheduler && crontab /etc/cron.d/laravel-scheduler
 
 # =========================
 # Configuração do DocumentRoot do Laravel
@@ -38,7 +46,7 @@ WORKDIR /var/www/html/backend
 COPY . .
 
 # =========================
-# Instala dependências PHP do Laravel sem rodar scripts automáticos
+# Instala dependências PHP do Laravel
 # =========================
 RUN composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts
 
@@ -54,6 +62,7 @@ RUN chown -R www-data:www-data /var/www/html/backend/storage /var/www/html/backe
 EXPOSE 80
 
 # =========================
-# Comando padrão para iniciar Apache
+# Inicia o Cron e o Apache
 # =========================
-CMD ["apache2-foreground"]
+# Usamos um shell script inline para rodar ambos os processos
+CMD ["sh", "-c", "cron && apache2-foreground"]
