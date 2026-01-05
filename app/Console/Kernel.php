@@ -30,7 +30,7 @@ class Kernel extends ConsoleKernel
         // $schedule->command('inspire')
         //          ->hourly();
         $schedule->command('valeGas:cron')->everyMinute()->withoutOverlapping();
-        $schedule->command('acompanhamento:cron')->everyMinute();
+        // $schedule->command('acompanhamento:cron')->everyMinute();
 
 
     }
