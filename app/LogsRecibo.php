@@ -36,29 +36,41 @@ class LogsRecibo extends Model
   }
 
   public static function criarLog(
-    $tipo,
-    $id,
-    $coluna,
+    string $tipo,
+    int $id,
+    string $coluna,
     $valorAntigo,
     $valorNovo
   ) {
-
-    $valoresIdsRecibo = [
-      'recibo_fornecedor_funcionarios_id' => $tipo == 'funcionarios' ? $id : null,
-      'recibo_fornecedor_social_id' => $tipo == 'social' ? $id : null,
-      'recibo_fornecedor_valegas_id' => $tipo == 'coligado' ? $id : null
+    $mapa = [
+      'funcionarios' => 'recibo_fornecedor_funcionarios_id',
+      'social'       => 'recibo_fornecedor_social_id',
+      'coligado'     => 'recibo_fornecedor_valegas_id',
     ];
 
+    $valoresIdsRecibo = [
+      'recibo_fornecedor_funcionarios_id' => null,
+      'recibo_fornecedor_social_id'       => null,
+      'recibo_fornecedor_valegas_id'       => null,
+    ];
+
+    if (!array_key_exists($tipo, $mapa)) {
+      throw new \InvalidArgumentException(
+        "Tipo de recibo inválido: {$tipo}"
+      );
+    }
+
+    $valoresIdsRecibo[$mapa[$tipo]] = $id;
+    // Criação do log
     $log = new LogsRecibo();
     $log->fill($valoresIdsRecibo);
     $log->coluna = $coluna;
     $log->antigo = $valorAntigo;
-    $log->novo = $valorNovo;
-    $log->ip = request()->ip();
+    $log->novo   = $valorNovo;
+    $log->ip     = request()->ip();
     $log->user_id = auth()->id();
 
     $log->save();
-
     return $log;
   }
 }
