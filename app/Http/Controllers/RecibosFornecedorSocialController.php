@@ -8,6 +8,8 @@ use App\ReciboFornecedorFuncionario;
 use Illuminate\Http\Request;
 use  App\ReciboFornecedorSocial as Mod;
 use App\ReciboFornecedorSocial;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
 
 class RecibosFornecedorSocialController extends Controller
 {
@@ -38,12 +40,14 @@ class RecibosFornecedorSocialController extends Controller
       'tipo.in' => 'O campo tipo deve ser um dos seguintes valores: funcionario, social, coligado.',
     ]);
     try {
+
       $tipo = $request->tipo;
       $notaFiscal = null;
       $titulos = null;
       $vales = null;
 
       $notaFiscal = ReciboFornecedorSocial::find($id);
+      $this->authorize('update', $notaFiscal);
       if (!$notaFiscal) {
         return response()->json(['error' => 'Nota Fiscal não encontrada'], 404);
       }
@@ -93,10 +97,75 @@ class RecibosFornecedorSocialController extends Controller
 
 
       return response()->json($notaFiscal);
+    } catch (AuthorizationException $authEx) {
+      return response()->json([
+        'success' => false,
+        'message' => 'Você não tem permissão para executar esta ação.'
+      ], 403);
     } catch (\Exception $ex) {
       return response()->json([
         'error' => 'Erro ao atualizar nota fiscal',
         'message' => $ex->getMessage()
+      ], 500);
+    }
+  }
+
+  public function destroy($id)
+  {
+    try {
+      $recibo = ReciboFornecedorSocial::find($id);
+      $this->authorize('delete', $recibo);
+
+      DB::transaction(function () use ($id) {
+
+        LogsRecibo::criarLog(
+          'social',
+          $id,
+          'delete',
+          'delete',
+          'delete'
+        );
+
+        //Liberar os vales
+        DB::statement("
+                UPDATE ngas_valegas_fase2 v
+                INNER JOIN ngas_lotes l ON v.id_lote = l.id
+                SET
+                    v.id_recibo_credito_pagamento = NULL,
+                    v.id_fornecedor_recibo = NULL,
+                    v.data_fornecedor_recibo = NULL
+                WHERE l.id_tipo_vale = 2
+                  AND v.id_recibo_credito_pagamento = ?
+            ", [$id]);
+
+        // Excluir títulos
+        DB::table('titulos_sociais')
+          ->where('id_recibo_fornecedor', $id)
+          ->delete();
+
+        //  Excluir recibo
+        DB::table('recibo_fornecedor_social')
+          ->where('id', $id)
+          ->delete();
+      });
+
+
+
+      return response()->json([
+        'success' => true,
+        'message' => 'Recibo excluído com sucesso'
+      ], 200);
+    } catch (AuthorizationException $authEx) {
+      return response()->json([
+        'success' => false,
+        'message' => 'Você não tem permissão para executar esta ação.'
+      ], 403);
+    } catch (\Throwable $e) {
+
+      return response()->json([
+        'success' => false,
+        'message' => 'Erro ao excluir recibo',
+        'error'   => $e->getMessage()
       ], 500);
     }
   }

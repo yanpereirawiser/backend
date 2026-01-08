@@ -99,6 +99,8 @@ Route::middleware(['auth:api', 'cors'])->prefix('v1')->group(function () {
   Route::post('/atualizarNotaFiscal/{id}','NGasController@atualizarNotaFiscal');
 
   Route::put('/atualizarRecibo/{id}','RecibosFornecedorSocialController@update');
+  Route::delete('/recibo/destroy/{id}','RecibosFornecedorSocialController@destroy');
+  Route::delete('/deletarReciboFuncionario/{id}','RecibosFornecedorFuncionariosController@destroy');
 
   Route::get('/getById/{id}', 'NGasController@getById');
 
