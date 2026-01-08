@@ -58,4 +58,9 @@ class User extends Authenticatable implements JWTSubject
     {
         return '993344556';
     }
+
+    public function perfil()
+    {
+        return $this->belongsTo(Perfil::class, 'id_perfil', 'id');
+    }
 }

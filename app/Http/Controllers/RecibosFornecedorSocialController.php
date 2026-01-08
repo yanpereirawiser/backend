@@ -8,6 +8,7 @@ use App\ReciboFornecedorFuncionario;
 use Illuminate\Http\Request;
 use  App\ReciboFornecedorSocial as Mod;
 use App\ReciboFornecedorSocial;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
 class RecibosFornecedorSocialController extends Controller
@@ -39,12 +40,14 @@ class RecibosFornecedorSocialController extends Controller
       'tipo.in' => 'O campo tipo deve ser um dos seguintes valores: funcionario, social, coligado.',
     ]);
     try {
+
       $tipo = $request->tipo;
       $notaFiscal = null;
       $titulos = null;
       $vales = null;
 
       $notaFiscal = ReciboFornecedorSocial::find($id);
+      $this->authorize('update', $notaFiscal);
       if (!$notaFiscal) {
         return response()->json(['error' => 'Nota Fiscal não encontrada'], 404);
       }
@@ -94,6 +97,11 @@ class RecibosFornecedorSocialController extends Controller
 
 
       return response()->json($notaFiscal);
+    } catch (AuthorizationException $authEx) {
+      return response()->json([
+        'success' => false,
+        'message' => 'Você não tem permissão para executar esta ação.'
+      ], 403);
     } catch (\Exception $ex) {
       return response()->json([
         'error' => 'Erro ao atualizar nota fiscal',
@@ -105,6 +113,9 @@ class RecibosFornecedorSocialController extends Controller
   public function destroy($id)
   {
     try {
+      $recibo = ReciboFornecedorSocial::find($id);
+      $this->authorize('delete', $recibo);
+
       DB::transaction(function () use ($id) {
 
         LogsRecibo::criarLog(
@@ -144,6 +155,11 @@ class RecibosFornecedorSocialController extends Controller
         'success' => true,
         'message' => 'Recibo excluído com sucesso'
       ], 200);
+    } catch (AuthorizationException $authEx) {
+      return response()->json([
+        'success' => false,
+        'message' => 'Você não tem permissão para executar esta ação.'
+      ], 403);
     } catch (\Throwable $e) {
 
       return response()->json([

@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\LogsRecibo;
 use  App\ReciboFornecedorFuncionario as Mod;
+use Exception;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
 class RecibosFornecedorFuncionariosController extends Controller
@@ -23,7 +25,12 @@ class RecibosFornecedorFuncionariosController extends Controller
 
   public function destroy($id)
   {
+
     try {
+      if (auth()->user()->perfil->descricao != 'ADMIN') {
+        throw new AuthorizationException();
+      }
+
       DB::transaction(function () use ($id) {
 
         LogsRecibo::criarLog(
@@ -58,6 +65,11 @@ class RecibosFornecedorFuncionariosController extends Controller
         'success' => true,
         'message' => 'Recibo excluído com sucesso'
       ], 200);
+    } catch (AuthorizationException $authEx) {
+      return response()->json([
+        'success' => false,
+        'message' => 'Você não tem permissão para executar esta ação.'
+      ], 403);
     } catch (\Throwable $e) {
 
       return response()->json([
