@@ -100,11 +100,9 @@ class NGasController extends Controller
 
     $limit = intval($request->get('limit', 10));
     $paginado = $notasQuery->with(['fornecedor.filial', 'coligada'])->paginate($limit);
-
     $paginado->getCollection()->transform(function ($recibo) {
       $lotes = $recibo->lotes();
       $strLotes = collect($lotes)->pluck('id_lote')->implode(',');
-
       return [
         'recibo' => $recibo->id,
         'lote' => $strLotes ?: 'Não Informado',
@@ -122,7 +120,6 @@ class NGasController extends Controller
         'baixado' => $recibo->is_pago
       ];
     });
-
     return response()->json($paginado);
   }
 

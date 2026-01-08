@@ -44,7 +44,7 @@ class LogsRecibo extends Model
   ) {
 
     $valoresIdsRecibo = [
-      'recibo_fornecedor_funcionarios_id' => $tipo == 'funcionario' ? $id : null,
+      'recibo_fornecedor_funcionarios_id' => $tipo == 'funcionarios' ? $id : null,
       'recibo_fornecedor_social_id' => $tipo == 'social' ? $id : null,
       'recibo_fornecedor_valegas_id' => $tipo == 'coligado' ? $id : null
     ];

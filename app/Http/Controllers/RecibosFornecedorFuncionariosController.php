@@ -2,13 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\LogsRecibo;
 use  App\ReciboFornecedorFuncionario as Mod;
-
+use Illuminate\Support\Facades\DB;
 
 class RecibosFornecedorFuncionariosController extends Controller
 {
   use
-  TraitController;
+    TraitController;
 
   protected $model;
   protected $relationships = [
@@ -18,5 +19,52 @@ class RecibosFornecedorFuncionariosController extends Controller
   public function __construct(Mod $model)
   {
     $this->model = $model;
+  }
+
+  public function destroy($id)
+  {
+    try {
+      DB::transaction(function () use ($id) {
+
+        LogsRecibo::criarLog(
+          'funcionarios',
+          $id,
+          'delete',
+          'delete',
+          'delete'
+        );
+
+        DB::statement("
+        UPDATE ngas_valegas_fase2 v
+        INNER JOIN ngas_lotes l ON v.id_lote = l.id
+        SET
+            v.id_recibo_credito_pagamento = NULL,
+            v.id_fornecedor_recibo = NULL,
+            v.data_fornecedor_recibo = NULL
+        WHERE l.id_tipo_vale = 4
+          AND v.id_recibo_credito_pagamento = ?
+      ", [$id]);
+
+        DB::table('titulos_funcionarios')
+          ->where('id_recibo_fornecedor', $id)
+          ->delete();
+
+        DB::table('recibo_fornecedor_funcionarios')
+          ->where('id', $id)
+          ->delete();
+      });
+
+      return response()->json([
+        'success' => true,
+        'message' => 'Recibo excluído com sucesso'
+      ], 200);
+    } catch (\Throwable $e) {
+
+      return response()->json([
+        'success' => false,
+        'message' => 'Erro ao excluir recibo',
+        'error'   => $e->getMessage()
+      ], 500);
+    }
   }
 }
