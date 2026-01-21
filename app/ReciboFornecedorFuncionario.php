@@ -42,6 +42,8 @@ class ReciboFornecedorFuncionario extends Model
       'id',
       'id_coligada',
       'id_importacao_valores',
+      'documento_faturamento',
+      'numero_ordem'
     ];
     public function filial(){
       return $this->hasOne('App\NGas\NGasFiliais','id','id_filial');
