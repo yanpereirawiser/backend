@@ -1302,8 +1302,8 @@ class NGasController extends Controller
       $lote->id_user = auth()->user()->id;
       $lote->total_registros = $qtd;
       $lote->valor_un = $valor_un;
-      $lote->data_vencimento = $request->vencimento;
-      $lote->vencimento_validacao_revenda = $request->vencimento_validacao_revenda;
+      $lote->data_vencimento = $request->vencimento . ' 23:59:59';
+      $lote->vencimento_validacao_revenda = $request->vencimento_validacao_revenda . ' 23:59:59';
       $lote->valor_total_lote = $valor_total;
       $lote->save();
     } else {

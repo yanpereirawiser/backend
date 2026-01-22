@@ -199,3 +199,9 @@ Route::get('/cobrancaSocial','NGasRelatorioController@cobrancaSocial');
 
 Route::get('/cobrancaFinanceiroFuncionarios','NGasRelatorioController@cobrancaFinanceiroFuncionarios');
 Route::get('/contabilidadeEmitidosFuncionarios','NGasRelatorioController@contabilidadeEmitidosFuncionarios');
+
+// Dashboard Lotes API
+Route::get('/dashboard/lotes-funcionarios', 'DashboardController@getLotesFuncionarios');
+Route::get('/dashboard/lotes-social', 'DashboardController@getLotesSocial');
+Route::get('/dashboard/estatisticas', 'DashboardController@getEstatisticas');
+Route::get('/dashboard/status-vale', 'DashboardController@getStatusVales');
