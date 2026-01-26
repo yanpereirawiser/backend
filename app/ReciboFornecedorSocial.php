@@ -35,7 +35,10 @@ class ReciboFornecedorSocial extends Model
     'id_user_ebs',
     'obs_ebs',
     'data_validacao_ebs',
-    'nf'
+    'nf',
+    'numero_ordem',
+    'documento_faturamento',
+    'documento_faturamento_notacredito'
   ];
 
 
@@ -61,12 +64,10 @@ class ReciboFornecedorSocial extends Model
 
   public function lotes()
   {
-    $validados = $this->validados;
     $bls = NGasValeGasFase2::select('id_lote', DB::raw('count(id) as qtdVales'))
       ->where('id_recibo_credito_pagamento', $this->id)
       ->whereIn('id_lote', NGasLotes::where('id_tipo_vale', 2)->select('id')->get())
       ->groupBy('id_lote')->get();
-    // dd($bls);
     return $bls;
   }
   public function lotesPagos()
