@@ -35,10 +35,7 @@ class ReciboFornecedorSocial extends Model
     'id_user_ebs',
     'obs_ebs',
     'data_validacao_ebs',
-    'nf',
-    'numero_ordem',
-    'documento_faturamento',
-    'documento_faturamento_notacredito'
+    'nf'
   ];
 
 
