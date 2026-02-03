@@ -19,10 +19,11 @@
         "laravelcollective/remote": "~5.0",
         "lucascudo/laravel-pt-br-localization": "^1.0",
         "maatwebsite/excel": "^3.0",
+        "owen-it/laravel-auditing": "^8.0",
         "php-imap/php-imap": "^4.1",
         "predis/predis": "^1.1",
         "twilio/sdk": "^6.4",
-        "tymon/jwt-auth": "1.0.0-rc.2",
+        "tymon/jwt-auth": "^1.0",
         "webklex/laravel-imap": "^1.4"
     },
     "require-dev": {

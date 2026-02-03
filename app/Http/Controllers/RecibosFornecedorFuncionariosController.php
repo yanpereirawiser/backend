@@ -33,14 +33,6 @@ class RecibosFornecedorFuncionariosController extends Controller
 
       DB::transaction(function () use ($id) {
 
-        LogsRecibo::criarLog(
-          'funcionarios',
-          $id,
-          'delete',
-          'delete',
-          'delete'
-        );
-
         DB::statement("
         UPDATE ngas_valegas_fase2 v
         INNER JOIN ngas_lotes l ON v.id_lote = l.id
@@ -56,9 +48,7 @@ class RecibosFornecedorFuncionariosController extends Controller
           ->where('id_recibo_fornecedor', $id)
           ->delete();
 
-        DB::table('recibo_fornecedor_funcionarios')
-          ->where('id', $id)
-          ->delete();
+        Mod::find($id)->delete();
       });
 
       return response()->json([

@@ -71,7 +71,7 @@ Route::middleware(['cors'])->prefix('v1')->group(function () {
 
 
 
-Route::middleware(['auth:api', 'cors'])->prefix('v1')->group(function () {
+Route::middleware(['expiration_detected_token', 'auth:api', 'cors'])->prefix('v1')->group(function () {
    Route::get('/validacaoCarga','NGasController@validacaoCargaImportacao');
   Route::resource('/empresa', 'NGasEmpresasController');
   Route::resource('/fornecedor', 'FornecedorController');
@@ -126,7 +126,7 @@ Route::middleware(['auth:api', 'cors'])->prefix('v1')->group(function () {
 Route::post('/novaCarga','NGasController@novaCarga');
 Route::post('/validaValeFuncionario','NGasController@validaValeFuncionario');
 
-Route::middleware(['auth:api','cors'])->group(function () {
+Route::middleware(['expiration_detected_token', 'auth:api','cors'])->group(function () {
     Route::post('/msgNgas','NGasController@msgNGas');
     Route::post('rcivMsg', 'MsgController@rcivMsg');
     Route::post('/getChatMessages','NGasController@getChatMessages');
