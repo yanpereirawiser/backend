@@ -60,36 +60,7 @@ class RecibosFornecedorSocialController extends Controller
           $titulos->update(['id_fornecedor' => $request->id_fornecedor]);
           $vales->update(['id_fornecedor_recibo' => $request->id_fornecedor]);
 
-          if ($request->id_fornecedor != $notaFiscal->id_fornecedor) {
-            LogsRecibo::criarLog(
-              $tipo,
-              $notaFiscal->id,
-              'id_fornecedor',
-              $notaFiscal->id_fornecedor ?? 0,
-              $request->id_fornecedor
-            );
-          }
-
-          if ($request->id_filial != $notaFiscal->id_filial) {
-            LogsRecibo::criarLog(
-              $tipo,
-              $notaFiscal->id,
-              'id_filial',
-              $notaFiscal->id_filial ?? 0,
-              $request->id_filial
-            );
-          }
         }
-      }
-
-      if ($request->nf != $notaFiscal->nf) {
-        LogsRecibo::criarLog(
-          $tipo,
-          $notaFiscal->id,
-          'nf',
-          $notaFiscal->nf,
-          $request->nf
-        );
       }
 
       // Atualizar a nota fiscal
@@ -118,14 +89,6 @@ class RecibosFornecedorSocialController extends Controller
 
       DB::transaction(function () use ($id) {
 
-        LogsRecibo::criarLog(
-          'social',
-          $id,
-          'delete',
-          'delete',
-          'delete'
-        );
-
         //Liberar os vales
         DB::statement("
                 UPDATE ngas_valegas_fase2 v
@@ -144,12 +107,8 @@ class RecibosFornecedorSocialController extends Controller
           ->delete();
 
         //  Excluir recibo
-        DB::table('recibo_fornecedor_social')
-          ->where('id', $id)
-          ->delete();
+        ReciboFornecedorSocial::find($id)->delete();
       });
-
-
 
       return response()->json([
         'success' => true,

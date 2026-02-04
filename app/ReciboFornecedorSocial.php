@@ -6,37 +6,33 @@ use App\NGas\NGasLotes;
 use App\NGas\NGasValeGasFase2;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
+use OwenIt\Auditing\Auditable;
 
-class ReciboFornecedorSocial extends Model
+
+
+class ReciboFornecedorSocial extends Model implements AuditableContract
 {
-  /**
-   * The table associated with the model.
-   *
-   * @var string
-   */
-  protected $table = 'recibo_fornecedor_social';
+     use Auditable;
 
-  /**
-   * The attributes that are mass assignable.
-   *
-   * @var array
-   */
-  protected $fillable = [
-    'valor_gerado',
-    'id_fornecedor',
-    'id_filial',
-    'qtd_validados',
-    'validados',
-    'qtd_invalidos',
-    'invalidos',
-    'is_pago',
-    'data_pagamento',
-    'ebs_valido',
-    'id_user_ebs',
-    'obs_ebs',
-    'data_validacao_ebs',
-    'nf'
-  ];
+    protected $table = 'recibo_fornecedor_social';
+
+    protected $fillable = [
+        'valor_gerado',
+        'id_fornecedor',
+        'id_filial',
+        'qtd_validados',
+        'validados',
+        'qtd_invalidos',
+        'invalidos',
+        'is_pago',
+        'data_pagamento',
+        'ebs_valido',
+        'id_user_ebs',
+        'obs_ebs',
+        'data_validacao_ebs',
+        'nf'
+    ];
 
 
   public function filial()
