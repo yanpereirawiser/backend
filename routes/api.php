@@ -151,7 +151,10 @@ Route::middleware(['expiration_detected_token', 'auth:api','cors'])->group(funct
     Route::post('/lancarNotaFiscalGoverno','NGasController@lancarNotaFiscalGoverno');
     Route::get('/contabilidadeNotasSociais','NGasController@contabilidadeNotasSociais');
     Route::get('/visaoReciboSocial','NGasController@visaoReciboSocial');
+    Route::get('/social/anos','RecibosFornecedorSocialController@getAnos');
     Route::get('/visaoReciboFuncionario','NGasController@visaoReciboFuncionario');
+
+    Route::get('/funcionarios/anos','RecibosFornecedorFuncionariosController@getAnos');
     // Route::get('/lancarNotaFiscalGoverno','NGasController@lancarNotaFiscalGoverno');
 
     Route::group(['prefix' => 'relatorios'], function () {

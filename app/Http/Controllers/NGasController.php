@@ -57,6 +57,8 @@ class NGasController extends Controller
     } else {
       if (!empty($request->data_inicio)) {
         $notasQuery->where('created_at', '>=', Carbon::parse($request->data_inicio));
+      } elseif(!empty($request->ano)) {
+        $notasQuery->whereYear('created_at', $request->ano);
       } else {
         $notasQuery->where('created_at', '>', Carbon::now()->subDays(90));
       }
@@ -357,7 +359,10 @@ class NGasController extends Controller
     } else {
       if (!empty($request->data_inicio)) {
         $notas->where('created_at', '>=', Carbon::parse($request->data_inicio));
-      } else {
+      } else if(!empty($request->ano)) {
+        $notas->whereYear('created_at', $request->ano);
+      }
+      else {
         $notas = $notas->where('created_at', '>', Carbon::now()->subDays(90));
       }
       if (!empty($request->data_fim)) {

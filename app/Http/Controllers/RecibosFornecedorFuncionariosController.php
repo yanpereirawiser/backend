@@ -69,4 +69,16 @@ class RecibosFornecedorFuncionariosController extends Controller
       ], 500);
     }
   }
+
+  public function getAnos()
+  {
+    $anos = DB::table('recibo_fornecedor_funcionarios')
+    ->select(
+        DB::raw('YEAR(created_at) AS ano')
+      )
+    ->groupBy(DB::raw('YEAR(created_at)'))
+    ->pluck('ano');
+
+    return response()->json($anos);
+  }
 }
