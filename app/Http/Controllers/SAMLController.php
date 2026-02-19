@@ -71,7 +71,7 @@ class SAMLController extends Controller
       return $this->redirectUserToLogin($user);
 
     }else{
-      $request->session()->put('userData', $userData);
+      // $request->session()->put('userData', $userData);
       return redirect()->route('primeiro_acesso', [
           'email' => $userData['email'],
           'nome_completo' => $userData['nome'],
