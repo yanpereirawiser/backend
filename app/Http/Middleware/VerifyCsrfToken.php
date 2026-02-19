@@ -27,6 +27,7 @@ class VerifyCsrfToken extends Middleware
         'msgNgas',
         'api/wc/*',
         'saml2/*/acs',
+        'saml2/acs',
         'confirmar_login'
     ];
 }
