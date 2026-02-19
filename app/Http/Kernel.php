@@ -2,6 +2,7 @@
 
 namespace App\Http;
 
+use App\Http\Middleware\DetectJwtExpiration;
 use Tymon\JWTAuth\Http\Middleware\Authenticate;
 use Tymon\JWTAuth\Http\Middleware\RefreshToken;
 use Illuminate\Foundation\Http\Kernel as HttpKernel;
@@ -54,6 +55,11 @@ class Kernel extends HttpKernel
         ],
     ];
 
+    protected $middlewarePriority = [
+        DetectJwtExpiration::class,
+        \Illuminate\Auth\Middleware\Authenticate::class,
+    ];
+
     /**
      * The application's route middleware.
      *
@@ -74,5 +80,6 @@ class Kernel extends HttpKernel
         'jwt.auth'      => Authenticate::class,
         'jwt.refresh'   => RefreshToken::class,
         'cors'          => \App\Http\Middleware\Cors::class,
+        'expiration_detected_token' => DetectJwtExpiration::class
     ];
 }

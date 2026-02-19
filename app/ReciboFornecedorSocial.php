@@ -6,15 +6,16 @@ use App\NGas\NGasLotes;
 use App\NGas\NGasValeGasFase2;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
+use OwenIt\Auditing\Auditable;
 
-class ReciboFornecedorSocial extends Model
+
+
+class ReciboFornecedorSocial extends Model implements AuditableContract
 {
-  /**
-   * The table associated with the model.
-   *
-   * @var string
-   */
-  protected $table = 'recibo_fornecedor_social';
+     use Auditable;
+    protected $table = 'recibo_fornecedor_social';
+
 
   /**
    * The attributes that are mass assignable.
@@ -64,12 +65,10 @@ class ReciboFornecedorSocial extends Model
 
   public function lotes()
   {
-    $validados = $this->validados;
     $bls = NGasValeGasFase2::select('id_lote', DB::raw('count(id) as qtdVales'))
       ->where('id_recibo_credito_pagamento', $this->id)
       ->whereIn('id_lote', NGasLotes::where('id_tipo_vale', 2)->select('id')->get())
       ->groupBy('id_lote')->get();
-    // dd($bls);
     return $bls;
   }
   public function lotesPagos()
