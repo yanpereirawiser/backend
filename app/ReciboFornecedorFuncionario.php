@@ -6,9 +6,13 @@ use App\NGas\NGasLotes;
 use App\NGas\NGasValeGasFase2;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
+use OwenIt\Auditing\Auditable;
 
-class ReciboFornecedorFuncionario extends Model
+class ReciboFornecedorFuncionario extends Model implements AuditableContract
 {
+
+    use Auditable;
     /**
      * The table associated with the model.
      *

@@ -71,7 +71,7 @@ Route::middleware(['cors'])->prefix('v1')->group(function () {
 
 
 
-Route::middleware(['auth:api', 'cors'])->prefix('v1')->group(function () {
+Route::middleware(['expiration_detected_token', 'auth:api', 'cors'])->prefix('v1')->group(function () {
    Route::get('/validacaoCarga','NGasController@validacaoCargaImportacao');
   Route::resource('/empresa', 'NGasEmpresasController');
   Route::resource('/fornecedor', 'FornecedorController');
@@ -99,6 +99,8 @@ Route::middleware(['auth:api', 'cors'])->prefix('v1')->group(function () {
   Route::post('/atualizarNotaFiscal/{id}','NGasController@atualizarNotaFiscal');
 
   Route::put('/atualizarRecibo/{id}','RecibosFornecedorSocialController@update');
+  Route::delete('/recibo/destroy/{id}','RecibosFornecedorSocialController@destroy');
+  Route::delete('/deletarReciboFuncionario/{id}','RecibosFornecedorFuncionariosController@destroy');
 
   Route::get('/getById/{id}', 'NGasController@getById');
 
@@ -130,7 +132,7 @@ Route::middleware(['auth:api', 'cors'])->prefix('v1')->group(function () {
 
 
 
-Route::middleware(['auth:api','cors'])->group(function () {
+Route::middleware(['expiration_detected_token', 'auth:api','cors'])->group(function () {
     Route::post('/msgNgas','NGasController@msgNGas');
     Route::post('rcivMsg', 'MsgController@rcivMsg');
     Route::post('/getChatMessages','NGasController@getChatMessages');
@@ -155,8 +157,12 @@ Route::middleware(['auth:api','cors'])->group(function () {
     Route::post('/lancarNotaFiscalGoverno','NGasController@lancarNotaFiscalGoverno');
     Route::get('/contabilidadeNotasSociais','NGasController@contabilidadeNotasSociais');
     Route::get('/visaoReciboSocial','NGasController@visaoReciboSocial');
+    Route::get('/social/anos','RecibosFornecedorSocialController@getAnos');
     Route::get('/visaoReciboFuncionario','NGasController@visaoReciboFuncionario');
     Route::get('/getNotaFiscalGoverno','NGasController@getNotaFiscalGoverno');
+
+    Route::get('/funcionarios/anos','RecibosFornecedorFuncionariosController@getAnos');
+    // Route::get('/lancarNotaFiscalGoverno','NGasController@lancarNotaFiscalGoverno');
 
     Route::group(['prefix' => 'relatorios'], function () {
       Route::get('/contabilidadeSocialV2','NGasRelatorioController@contabilidadeSocialV2');
@@ -196,3 +202,14 @@ Route::post('webhookWhatsapp', "WebhookController@whatsapp");
 Route::apiResource('companies', 'CompanyController');
 
 Route::get('/contablilidadeSocialV2','NGasRelatorioController@contablilidadeSocialV2');
+
+Route::get('/cobrancaSocial','NGasRelatorioController@cobrancaSocial');
+
+Route::get('/cobrancaFinanceiroFuncionarios','NGasRelatorioController@cobrancaFinanceiroFuncionarios');
+Route::get('/contabilidadeEmitidosFuncionarios','NGasRelatorioController@contabilidadeEmitidosFuncionarios');
+
+// Dashboard Lotes API
+Route::get('/dashboard/lotes-funcionarios', 'DashboardController@getLotesFuncionarios');
+Route::get('/dashboard/lotes-social', 'DashboardController@getLotesSocial');
+Route::get('/dashboard/estatisticas', 'DashboardController@getEstatisticas');
+Route::get('/dashboard/status-vale', 'DashboardController@getStatusVales');

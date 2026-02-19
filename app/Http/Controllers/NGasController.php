@@ -9,7 +9,7 @@ use App\NGas\NgasLogsReciboFuncionarios;
 
 set_time_limit(0);
 ini_set('memory_limit', '2048M');
-
+use Illuminate\Auth\Access\AuthorizationException;
 use App\Extenso;
 use App\Http\Services\IntegracoesSapService;
 use App\ImportacaoValores;
@@ -67,6 +67,8 @@ class NGasController extends Controller
     } else {
       if (!empty($request->data_inicio)) {
         $notasQuery->where('created_at', '>=', Carbon::parse($request->data_inicio));
+      } elseif(!empty($request->ano)) {
+        $notasQuery->whereYear('created_at', $request->ano);
       } else {
         $notasQuery->where('created_at', '>', Carbon::now()->subDays(90));
       }
@@ -111,10 +113,10 @@ class NGasController extends Controller
     $limit = intval($request->get('limit', 10));
     $paginado = $notasQuery->orderBy('id', 'desc')->with(['fornecedor.filial', 'coligada'])->paginate($limit);
 
+
     $paginado->getCollection()->transform(function ($recibo) {
       $lotes = $recibo->lotes();
       $strLotes = collect($lotes)->pluck('id_lote')->implode(',');
-
       return [
         'recibo' => $recibo->id,
         'lote' => $strLotes ?: 'Não Informado',
@@ -129,10 +131,10 @@ class NGasController extends Controller
         'lancado_ebs' => $recibo->ebs_valido,
         'qtd_validados' => $recibo->qtd_validados,
         'nf' => $recibo->nf,
-        'baixado' => $recibo->is_pago
+        'baixado' => $recibo->is_pago,
+        'tem_permissao' => auth()->user()->perfil->descricao == 'ADMIN'
       ];
     });
-
     return response()->json($paginado);
   }
 
@@ -395,7 +397,10 @@ class NGasController extends Controller
     } else {
       if (!empty($request->data_inicio)) {
         $notas->where('created_at', '>=', Carbon::parse($request->data_inicio));
-      } else {
+      } else if(!empty($request->ano)) {
+        $notas->whereYear('created_at', $request->ano);
+      }
+      else {
         $notas = $notas->where('created_at', '>', Carbon::now()->subDays(90));
       }
       if (!empty($request->data_fim)) {
@@ -425,6 +430,9 @@ class NGasController extends Controller
         }
       }
     }
+
+    $user = auth()->user();
+
     // if (!empty($request->limite)) {
     //   $notas = $notas->limit($request->limite);
     // }
@@ -463,7 +471,8 @@ class NGasController extends Controller
                 'data_recibo' => $recibo->created_at
                     ? Carbon::parse($recibo->created_at)->format('d/m/Y H:i')
                     : null,
-                'baixado' => $recibo->is_pago ? "Sim" : 'Não'
+                'baixado' => $recibo->is_pago ? "Sim" : 'Não',
+                'tem_permissao' => $user->perfil->descricao == 'ADMIN'
               ];
               $arr_saida[] = $ar;
             }
@@ -1644,8 +1653,8 @@ class NGasController extends Controller
       $lote->id_user = auth()->user()->id;
       $lote->total_registros = $qtd;
       $lote->valor_un = $valor_un;
-      $lote->data_vencimento = $request->vencimento;
-      $lote->vencimento_validacao_revenda = $request->vencimento_validacao_revenda;
+      $lote->data_vencimento = $request->vencimento . ' 23:59:59';
+      $lote->vencimento_validacao_revenda = $request->vencimento_validacao_revenda . ' 23:59:59';
       $lote->valor_total_lote = $valor_total;
       $lote->save();
     } else {
@@ -1885,7 +1894,8 @@ class NGasController extends Controller
   }
   public function atualizarNotaFiscal($id, Request $request)
   {
-    $request->validate([
+    try {
+      $request->validate([
       'nf' => 'required|string|max:255',
       'tipo' => 'required|string|in:funcionario,social,coligado',
     ], [
@@ -1904,6 +1914,9 @@ class NGasController extends Controller
     switch ($tipo) {
       case 'funcionario':
         $notaFiscal = ReciboFornecedorFuncionario::whereId($id)->first();
+        if(auth()->user()->perfil->descricao != 'ADMIN') {
+          throw new AuthorizationException();
+        }
         $log->recibo_fornecedor_funcionarios_id = $notaFiscal->id;
         break;
       case 'social':
@@ -1930,6 +1943,19 @@ class NGasController extends Controller
     $log->save();
 
     return response()->json($notaFiscal);
+    } catch (AuthorizationException $authEx) {
+      return response()->json([
+        'success' => false,
+        'message' => 'Você não tem permissão para executar esta ação.'
+      ], 403);
+    } catch (\Throwable $e) {
+
+      return response()->json([
+        'success' => false,
+        'message' => 'Erro ao editar recibo',
+        'error'   => $e->getMessage()
+      ], 500);
+    }
   }
 
 

@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Policies\ReciboSocialPolicy;
+use App\ReciboFornecedorSocial;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
 
@@ -14,6 +16,7 @@ class AuthServiceProvider extends ServiceProvider
      */
     protected $policies = [
         'App\Model' => 'App\Policies\ModelPolicy',
+        ReciboFornecedorSocial::class => ReciboSocialPolicy::class
     ];
 
     /**
@@ -25,6 +28,6 @@ class AuthServiceProvider extends ServiceProvider
     {
         $this->registerPolicies();
 
-        //
+
     }
 }

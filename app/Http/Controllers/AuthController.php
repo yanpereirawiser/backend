@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
+use App\LoginLog;
+use ErrorException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use App\User;
@@ -31,7 +33,7 @@ class AuthController extends Controller
            'password' => 'required|string',
        ]);
        $creds = $request->only('email', 'password');
-       
+
       //  $user = User::where('email',$request->email)->get()->first();
       //   try{
       //     // dd($creds);
@@ -53,6 +55,9 @@ class AuthController extends Controller
                 ]
             ], 401);
         }
+        $user = User::whereEmail($request->email)->first();
+        LoginLog::createLogAutheticantion('success', $user);
+
         return $this->respondWithToken($token);
     }
 
@@ -95,8 +100,10 @@ class AuthController extends Controller
      *
      * @return \Illuminate\Http\JsonResponse
      */
-    public function logout()
+    public function logout(Request $request)
     {
+        $user = User::whereEmail($request->email)->first();
+        LoginLog::createLogAutheticantion('logout', $user);
         auth()->logout();
         return response()->json(['message' => 'Successfully logged out']);
     }
@@ -122,7 +129,7 @@ class AuthController extends Controller
         if (!auth()->check()) {
             return response()->json(['error' => 'Unauthorized'], 401);
         }
-    
+
         return new UserResource(auth()->user());
     }
 }
