@@ -3,11 +3,14 @@
 namespace App;
 
 use Illuminate\Database\Eloquent\Model;
+use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
+use OwenIt\Auditing\Auditable;
 
-class NotaDebitoFuncionarios extends Model
+class NotaDebitoFuncionarios extends Model implements AuditableContract
 {
+    use Auditable;
     protected $table = 'nota_debito_funcionarios';
-   
+
    protected $fillable = [
     'id_nota_fechamento',
     'data_inclusao_fechamento',
