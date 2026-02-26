@@ -129,6 +129,8 @@ class NGasController extends Controller
         'valor_recibo' => $recibo->valor_gerado,
         'lancado_ebs' => $recibo->ebs_valido,
         'qtd_validados' => $recibo->qtd_validados,
+        'documento_faturamento' => $recibo->documento_faturamento ?? '',
+        'numero_ordem' => $recibo->numero_ordem ?? '',
         'nf' => $recibo->nf,
         'baixado' => $recibo->is_pago,
         'tem_permissao' => auth()->user()->perfil->descricao == 'ADMIN'
